@@ -1,0 +1,29 @@
+<script setup lang="ts">
+import { defineAsyncComponent } from 'vue'
+import AppSidebar from './components/AppSidebar.vue'
+import AppHeader from './components/AppHeader.vue'
+import { useUi } from '../stores/ui'
+const ui = useUi()
+const DevRoleSwitcher = import.meta.env.DEV
+  ? defineAsyncComponent(() => import('./components/DevRoleSwitcher.vue'))
+  : null
+</script>
+<template>
+  <div dir="rtl" class="flex min-h-dvh text-sm" @keydown.esc="ui.mobileOpen = false">
+    <button
+      v-if="ui.mobileOpen"
+      class="fixed inset-0 z-30 bg-ink/30 lg:hidden"
+      aria-label="بستن منو"
+      @click="ui.mobileOpen = false"
+    />
+    <AppSidebar />
+    <div class="min-w-0 flex-1">
+      <AppHeader />
+      <main class="p-4 lg:p-6"><slot /></main>
+    </div>
+    <component :is="DevRoleSwitcher" v-if="DevRoleSwitcher" />
+    <div role="status" class="fixed start-1/2 top-20 z-50 translate-x-1/2">
+      <span v-if="ui.toast" class="rounded-lg bg-ink px-4 py-2 text-white">{{ ui.toast }}</span>
+    </div>
+  </div>
+</template>

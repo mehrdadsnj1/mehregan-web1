@@ -22,8 +22,8 @@
 - [x] Step 2.1: Scaffold Vue 3 + Vite + TypeScript + Tailwind RTL + Pinia + Vue Router + TanStack Query + Vitest + Design Tokens
 - [x] Step 2.2: Strict TypeScript contracts in `src/types/` (`wbs`, `project`, `dailyReport`, `warehouse`, `statement`, `rbac`)
 - [x] Step 2.3: Pure engines + Vitest unit tests (`scheduler.ts`, `warehouseRules.ts`, `billing.ts`)
-- [ ] Step 2.4: Mock service layer in `src/services/` with realistic Persian seed data
-- [ ] Step 2.5: Shared UI Kit (`src/components/ui/`) + `AppLayout.vue` (referenced from Stitch Screen 1 via MCP) + Dev Role Switcher
+- [x] Step 2.4: Mock service layer in `src/services/` with realistic Persian seed data
+- [x] Step 2.5: Shared UI Kit (`src/components/ui/`) + `AppLayout.vue` (referenced from Stitch Screen 1 via MCP) + Dev Role Switcher
 
 ## Phase 3: Feature Screens (1 Stitch Screen per Session)
 - [ ] Step 3.1: Settings, RBAC & Selective Backup (Screen 10) + Profile & Presence (Screen 11)
@@ -61,3 +61,16 @@
 - `src/engines/billing.ts` and `src/engines/__tests__/billing.test.ts` cover ordered signatures, completed logs, contract pricing, As-Built comparisons and final PM decisions. Approval timestamps include a time zone. Quantity variance is actual minus virtual. Each priced line rounds half up to whole Rials. Unpriced lines keep their volume and make the overall Rial total null. A separate subtotal covers priced lines.
 - `src/types/project.ts` adds layout dependencies. `src/types/statement.ts` permits null amounts. `package.json` and `package-lock.json` add `decimal.js` for arithmetic and `jalaali-js` for Jalali date calculations.
 - Verification passed with `npx vue-tsc --noEmit`, `npx vitest run` (56 engine tests, 60 total) and `npm run build`.
+
+### Step 2.4 — Demo services and app state
+
+- `src/services/seedData.ts`, `src/services/planning.ts` and `src/services/access.ts` seed برج مسکونی مهرگان ۲, 60 scheduled activities with crew continuity, procurement, reports, billing, users and access. The demo clock is fixed at 1405/1/26 to keep the 3A ceramic shortage exactly 15 days away. The header shows the current Tehran date.
+- `src/services/mockDb.ts`, `src/services/index.ts` and `src/services/warehouse.ts` provide async snapshots, Vue Query composables, checkout checks, stock and shortage alerts, variance reviews and reset. The demo uses localStorage key `mehregan.demo.v1` with an in-memory fallback. Document URLs are mock references.
+- `src/stores/auth.ts`, `src/stores/project.ts` and `src/stores/ui.ts` manage identity, permissions, project selection, navigation and toasts. Updated `src/types/rbac.ts` with optional presence status and dedicated dashboard and review permissions.
+
+### Step 2.5 — Shared UI and app shell
+
+- Created `src/components/ui/{BaseButton,BaseCard,StatusBadge,BaseModal,BaseDrawer,BaseInput,BaseSelect,BaseToggle,BaseTabs,DataTable,EmptyState}.vue`.
+- Created `src/layouts/AppLayout.vue`, `src/layouts/components/{AppSidebar,AppHeader,DevRoleSwitcher}.vue` and `public/brand/fallback.svg`. Used only Stitch Screen 1 for shell proportions. The development switcher resets demo storage, refreshes queries and returns to the PM landing page.
+- Created `src/router/index.ts`, `src/router/pages.ts` and `src/layouts/Placeholder.vue`. Updated `src/app.ts`, `src/App.vue` and `src/style.css`. All 11 screens use lazy placeholders. Feature content and dashboard widgets remain in Phase 3.
+- Added `tests/demo.test.ts`. Verification passed with `npx vue-tsc --noEmit`, `npx vitest run` (64 tests) and `npm run build`. Chromium checks covered desktop and mobile layouts, all eight role destinations, mobile navigation and demo reset.

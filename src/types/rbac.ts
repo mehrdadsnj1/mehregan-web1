@@ -27,7 +27,7 @@ export type BackupDomain =
 
 export interface Permission {
   id: string
-  domain: BackupDomain | 'backup'
+  domain: BackupDomain | 'backup' | 'dashboard' | 'reviews'
   action: 'read' | 'create' | 'update' | 'delete' | 'approve' | 'restore'
 }
 
@@ -46,6 +46,7 @@ export interface ProjectPresence {
   projectId: string
   userId: string
   online: boolean
+  status?: "online" | "busy" | "offline"
   lastSeenAt: string
 }
 
