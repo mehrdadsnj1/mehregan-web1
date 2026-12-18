@@ -11,7 +11,7 @@ export interface Contractor {
 
 export interface StatementAmount {
   volume: Quantity
-  amountRial: number
+  amountRial: number | null
 }
 
 export interface VirtualStatement extends StatementAmount {

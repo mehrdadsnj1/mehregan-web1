@@ -81,7 +81,7 @@ export interface TaskDependency {
   successorTaskId: string
   type: DependencyType
   lagDays: number
-  source: 'wbs' | 'manual' | 'crewContinuity'
+  source: 'wbs' | 'manual' | 'crewContinuity' | 'layout'
 }
 
 export interface ScheduledTask {

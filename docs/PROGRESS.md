@@ -21,7 +21,7 @@
 ## Phase 2: Foundation, Types & Pure Engines
 - [x] Step 2.1: Scaffold Vue 3 + Vite + TypeScript + Tailwind RTL + Pinia + Vue Router + TanStack Query + Vitest + Design Tokens
 - [x] Step 2.2: Strict TypeScript contracts in `src/types/` (`wbs`, `project`, `dailyReport`, `warehouse`, `statement`, `rbac`)
-- [ ] Step 2.3: Pure engines + Vitest unit tests (`scheduler.ts`, `warehouseRules.ts`, `billing.ts`)
+- [x] Step 2.3: Pure engines + Vitest unit tests (`scheduler.ts`, `warehouseRules.ts`, `billing.ts`)
 - [ ] Step 2.4: Mock service layer in `src/services/` with realistic Persian seed data
 - [ ] Step 2.5: Shared UI Kit (`src/components/ui/`) + `AppLayout.vue` (referenced from Stitch Screen 1 via MCP) + Dev Role Switcher
 
@@ -53,3 +53,11 @@
 - `src/types/statement.ts` tracks virtual, as-built and final approved contractor statements.
 - `src/types/rbac.ts` defines the eight roles, users, permissions, membership, presence and modular backup/restore.
 - `tests/contracts.test.ts` checks Persian labels with Vitest and domain constraints with `vue-tsc`. Runtime business rules remain in Step 2.3.
+
+### Step 2.3 — Pure domain engines
+
+- `src/engines/scheduler.ts` and `src/engines/__tests__/scheduler.test.ts` cover BOQ expansion, crew continuity, manual tasks and links, CPM and crew proposals. CPM uses zero-based day offsets and exclusive finishes. Floors and units follow input order. Assignments are keyed by WBS ID and default to one crew with a capacity of one. Continuity matches contractor, crew and specialty, using the first base trade or activity name when specialty is omitted. The optimizer simulates critical paths and trims excess crews. It does not guarantee a globally minimal crew allocation.
+- `src/engines/warehouseRules.ts` and `src/engines/__tests__/warehouseRules.test.ts` cover cumulative checkout limits, resource and stock alerts, and per-task, per-unit material audits. Pass posted history and the current log separately. Date bounds are inclusive. Variance equals issued minus reported as a percentage of issued, with a null percentage for zero issuance. The caller supplies the waste limit.
+- `src/engines/billing.ts` and `src/engines/__tests__/billing.test.ts` cover ordered signatures, completed logs, contract pricing, As-Built comparisons and final PM decisions. Approval timestamps include a time zone. Quantity variance is actual minus virtual. Each priced line rounds half up to whole Rials. Unpriced lines keep their volume and make the overall Rial total null. A separate subtotal covers priced lines.
+- `src/types/project.ts` adds layout dependencies. `src/types/statement.ts` permits null amounts. `package.json` and `package-lock.json` add `decimal.js` for arithmetic and `jalaali-js` for Jalali date calculations.
+- Verification passed with `npx vue-tsc --noEmit`, `npx vitest run` (56 engine tests, 60 total) and `npm run build`.
