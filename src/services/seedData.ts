@@ -2,7 +2,7 @@ import { generateVirtualStatements, compareStatementLine } from '../engines/bill
 import type { DailyReport, ReportReview, DailyWorkOrder } from '../types/dailyReport'
 import type { WarehouseTransaction, PurchaseRequest } from '../types/warehouse'
 import type { RoleKey } from '../types/rbac'
-import { seedAccess } from './access'
+import { seedAccess } from './seedAccess'
 import { area, date, projectId, seedPlan } from './planning'
 
 const time = (day: number, hour: number) => `2026-04-${day}T${hour}:00:00+03:30`

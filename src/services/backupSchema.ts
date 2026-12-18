@@ -1,0 +1,292 @@
+import { z } from 'zod'
+import { allSlices, slices, type Snapshot } from '../types/backup'
+import { roleLabels } from '../types/rbac'
+import { modules, permissionCatalog } from './permissions'
+
+const text = z.string().min(1),
+  num = z.number(),
+  flag = z.boolean(),
+  strings = z.array(text)
+const jalali = z.string().regex(/^\d+\/\d+\/\d+$/)
+const quantity = z.object({ value: num, unit: text })
+const material = z.object({ itemId: text, quantity })
+const location = z.object({ floorId: text, unitId: text, spaceId: text })
+const roleId = z.union([z.enum(Object.keys(roleLabels)), z.string().regex(/^custom:[\w-]+$/)])
+const image = z
+  .string()
+  .max(135000)
+  .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/)
+const approval = z.object({
+  userId: text,
+  role: z.enum(Object.keys(roleLabels)),
+  signedAt: z.iso.datetime({ offset: true }),
+  signatureUrl: text,
+})
+const rule = z.union([
+  material.extend({
+    kind: z.enum(['tool', 'material']),
+    notify: z.literal('warehouseKeeper'),
+    leadTimeDays: num,
+  }),
+  z.object({ kind: z.literal('labor'), trade: text, notify: z.literal('projectManager'), leadTimeDays: num }),
+  z.object({ kind: z.literal('activity'), predecessorId: text, leadTimeDays: num }),
+])
+const wbs = z.object({ id: text, code: text, name: text, parentId: text.nullable() })
+const link = { type: z.enum(['FS', 'SS', 'FF']), lagDays: num }
+const mode = z.enum(['serial', 'parallel'])
+const project = { id: text, projectId: text }
+const task = z.object({
+  ...project,
+  name: text,
+  location,
+  volume: quantity,
+  dailyRate: num,
+  crews: num,
+  maxCrews: num,
+  spaceReady: flag,
+  progressPercent: num,
+  requiredMaterials: z.array(material),
+})
+const log = z.object({
+  id: text,
+  taskId: text,
+  source: z.enum(['workOrder', 'extra']),
+  trade: text,
+  contractorId: text,
+  contractorName: text,
+  workerCount: num,
+  hoursWorked: num,
+  description: text,
+  location,
+  quantity,
+  status: z.enum(['started', 'inProgress', 'completed']),
+  materialsConsumed: z.array(material),
+})
+const transaction = material.extend({ ...project, date: jalali, warehouseKeeperId: text })
+const request = z.object({
+  ...project,
+  requestedBy: text,
+  requestedAt: text,
+  items: z.array(material).nonempty(),
+})
+const referred = request.extend({ approval, procurementUserId: text })
+const sent = referred.extend({ vendorName: text, proformaInvoiceUrl: text, sentAt: text })
+const amount = z.object({ volume: quantity, amountRial: num.nullable() })
+const statement = z.object({
+  ...project,
+  contractorId: text,
+  taskId: text,
+  virtual: amount.extend({
+    reportId: text,
+    taskLogId: text,
+    taskStatus: z.literal('completed'),
+    approvals: approval.array().length(3),
+    issuedAt: text,
+  }),
+})
+const actual = amount.extend({ asBuiltDrawingUrl: text, approval })
+const permissions = permissionCatalog().map((p) => p.id)
+const membership = { userId: text, projectId: text }
+const shape = {
+  wbs: z.array(
+    z.discriminatedUnion('kind', [
+      wbs.extend({ kind: z.literal('group') }),
+      wbs.extend({
+        kind: z.literal('activity'),
+        unit: text,
+        productivity: z.object({
+          averageDailyRate: num,
+          minimumDailyRate: num,
+          baseCrew: z.array(z.object({ trade: text, count: num })),
+        }),
+        prerequisites: rule.array(),
+      }),
+    ]),
+  ),
+  links: z.array(z.object({ ...link, predecessorId: text, successorId: text })),
+  projects: z
+    .array(
+      z.object({
+        id: text,
+        name: text,
+        startDate: jalali,
+        unitTypes: z.array(
+          z.object({
+            id: text,
+            name: text,
+            kind: z.enum(['private', 'common']),
+            spaces: z.array(z.object({ id: text, name: text, number: num, wbsItemIds: strings })),
+          }),
+        ),
+        floorGroups: z.array(
+          z.object({
+            id: text,
+            floorMode: mode,
+            unitMode: mode,
+            unitsPerFloor: z.array(z.object({ unitTypeId: text, count: num })),
+            floors: z.array(
+              z.object({
+                id: text,
+                number: num,
+                units: z.array(z.object({ id: text, label: text, unitTypeId: text })),
+              }),
+            ),
+          }),
+        ),
+        boq: z.array(z.object({ unitTypeId: text, spaceId: text, wbsItemId: text, quantity })),
+      }),
+    )
+    .nonempty(),
+  tasks: z.array(
+    z.discriminatedUnion('source', [
+      task.extend({ source: z.literal('manual') }),
+      task.extend({ source: z.literal('wbs'), wbsItemId: text }),
+    ]),
+  ),
+  dependencies: z.array(
+    z.object({
+      ...link,
+      predecessorTaskId: text,
+      successorTaskId: text,
+      source: z.enum(['layout', 'wbs', 'crewContinuity', 'manual']),
+    }),
+  ),
+  schedule: z.array(
+    z.object({
+      taskId: text,
+      startDate: jalali,
+      finishDate: jalali,
+      durationDays: num,
+      isCritical: flag,
+      es: num,
+      ef: num,
+      ls: num,
+      lf: num,
+      totalFloat: num,
+    }),
+  ),
+  reports: z.array(
+    z.object({
+      ...project,
+      projectName: text,
+      date: jalali,
+      dayOfWeek: text,
+      engineerIds: strings,
+      attendance: z.array(
+        z.object({ workerId: text, name: text, arrivalTime: text, departureTime: text, leftEarly: flag }),
+      ),
+      workerActivities: z.array(z.object({ workerId: text, description: text, location, quantity })),
+      taskLogs: log.array(),
+      visits: strings,
+      meetings: strings,
+      warehouseTransactionIds: strings,
+      issues: z.union([
+        z.object({ none: z.literal(true) }),
+        z.object({ none: z.literal(false), items: strings.nonempty() }),
+      ]),
+      media: z.array(z.object({ id: text, imageUrl: text, caption: z.string(), location })),
+      review: z
+        .object({
+          status: z.enum(['draft', 'submitted', 'fieldApproved', 'approved']),
+          approvals: approval.array(),
+        })
+        .refine(
+          (r) =>
+            r.approvals.length === { draft: 0, submitted: 1, fieldApproved: 2, approved: 3 }[r.status] &&
+            r.approvals.every(
+              (a, i) => a.role === ['siteSupervisor', 'executiveManager', 'projectControlManager'][i],
+            ),
+        ),
+    }),
+  ),
+  workOrders: z.array(z.object({ projectId: text, supervisorId: text, date: jalali, taskIds: strings })),
+  items: z.array(
+    z.object({
+      ...project,
+      name: text,
+      kind: z.enum(['material', 'tool']),
+      unit: text,
+      onHand: num,
+      reorderThreshold: num,
+      leadTimeDays: num,
+    }),
+  ),
+  transactions: z.array(
+    z.discriminatedUnion('type', [
+      transaction.extend({ type: z.literal('IN') }),
+      transaction.extend({ type: z.literal('OUT'), unitId: text, taskId: text }),
+    ]),
+  ),
+  purchases: z.array(
+    z.discriminatedUnion('status', [
+      request.extend({ status: z.literal('requested') }),
+      referred.extend({ status: z.literal('referred') }),
+      sent.extend({ status: z.literal('sent') }),
+      sent.extend({ status: z.literal('received'), receiptTransactionIds: strings.nonempty() }),
+    ]),
+  ),
+  statements: z.array(
+    z.discriminatedUnion('status', [
+      statement.extend({ status: z.literal('virtual') }),
+      statement.extend({ status: z.literal('actual'), actual }),
+      statement.extend({
+        status: z.literal('finalApproved'),
+        actual,
+        final: z.object({ approval, source: z.enum(['actual', 'virtual', 'manual']) }),
+      }),
+    ]),
+  ),
+  contractors: z.array(z.object({ id: text, name: text, trade: text })),
+  rates: z.array(
+    z.object({ taskId: text, projectId: text, contractorId: text, unit: text, unitPriceRial: num }),
+  ),
+  users: z
+    .array(
+      z.object({
+        id: text,
+        fullName: text,
+        roleIds: roleId.array(),
+        phone: z.string().optional(),
+        email: z.string().optional(),
+        avatarUrl: image.optional(),
+        signatureUrl: image.optional(),
+        preferences: z.object({ critical: flag, reports: flag, variance: flag, weekly: flag }).optional(),
+      }),
+    )
+    .nonempty(),
+  roles: z.array(
+    z.object({ id: roleId, name: text, landing: text, permissionIds: z.enum(permissions).array() }),
+  ),
+  members: z.array(z.object({ ...membership, roleIds: roleId.array().nonempty() })),
+  presence: z.array(
+    z.object({
+      ...membership,
+      online: flag,
+      status: z.enum(['online', 'busy', 'offline']).optional(),
+      lastSeenAt: text,
+      activity: z.string().optional(),
+    }),
+  ),
+  permissions: z.array(z.object({ id: z.enum(permissions), domain: text, action: text })),
+  disabledModules: z.array(z.enum(modules.filter((m) => m.id !== 'settings').map((m) => m.id))),
+}
+const envelope = z.strictObject({
+  version: z.literal(1),
+  id: text,
+  createdBy: text,
+  createdAt: z.iso.datetime(),
+  domains: z.enum(allSlices).array().nonempty(),
+  data: z.strictObject(shape).partial(),
+})
+export function validateSnapshot(input: unknown): asserts input is Snapshot {
+  const result = envelope.safeParse(input)
+  if (!result.success) throw new Error('ساختار یا نسخه فایل پشتیبان معتبر نیست.')
+  const { domains, data } = result.data
+  const keys = domains.flatMap((id) => [...slices[id].keys])
+  if (
+    new Set(domains).size !== domains.length ||
+    Object.keys(data).length !== keys.length ||
+    keys.some((k) => !data[k])
+  )
+    throw new Error('محتوای نسخه پشتیبان با بخش‌های اعلام‌شده مطابقت ندارد.')
+}

@@ -1,3 +1,4 @@
+import { connectCache } from './services'
 import { VueQueryPlugin, QueryClient } from '@tanstack/vue-query'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
@@ -11,5 +12,6 @@ export function createMehreganApp(history: RouterHistory) {
   app.use(pinia)
   app.use(VueQueryPlugin, { queryClient: cache })
   app.use(router)
+  app.onUnmount(connectCache(cache))
   return { app, router, pinia, cache }
 }

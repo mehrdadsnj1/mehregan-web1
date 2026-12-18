@@ -1,9 +1,29 @@
 <script setup lang="ts">
-import { defineAsyncComponent } from 'vue'
+import { defineAsyncComponent, onMounted, onUnmounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { pages } from '../router/pages'
+import { useAuth } from '../stores/auth'
+import { useLiveActivity } from '../composables/useProjectPresence'
+import { syncTabs } from '../services'
 import AppSidebar from './components/AppSidebar.vue'
 import AppHeader from './components/AppHeader.vue'
 import { useUi } from '../stores/ui'
 const ui = useUi()
+useLiveActivity()
+const auth = useAuth(),
+  route = useRoute(),
+  router = useRouter()
+let stop: (() => void) | undefined
+onMounted(() => {
+  stop = syncTabs()
+})
+onUnmounted(() => stop?.())
+watch(
+  () => auth.can(pages.find((p) => p.path === route.name)?.permission),
+  (ok) => {
+    if (!ok) void router.replace('/')
+  },
+)
 const DevRoleSwitcher = import.meta.env.DEV
   ? defineAsyncComponent(() => import('./components/DevRoleSwitcher.vue'))
   : null

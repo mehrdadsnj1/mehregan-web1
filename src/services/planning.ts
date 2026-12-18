@@ -1,3 +1,4 @@
+import type {Contractor} from '../types/statement'
 import { j2d, d2j } from 'jalaali-js'
 import { expandProject, calculateCPM } from '../engines/scheduler'
 import type { MasterWbsItem, MasterWbsDependency } from '../types/wbs'
@@ -102,7 +103,7 @@ export function seedPlan() {
       ],
     })
   })
-  const contractors = trades.map(([id, , trade, , , , , , , , name]) => ({
+  const contractors:Contractor[] = trades.map(([id, , trade, , , , , , , , name]) => ({
     id: 'company-' + id,
     name,
     trade,

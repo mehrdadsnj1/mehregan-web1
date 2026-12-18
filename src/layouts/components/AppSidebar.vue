@@ -5,11 +5,13 @@ import { pages } from '../../router/pages'
 import { useAuth } from '../../stores/auth'
 import { useUi } from '../../stores/ui'
 import { useProject } from '../../stores/project'
-import { roleLabels } from '../../types/rbac'
+import UserAvatar from '../../components/ui/UserAvatar.vue'
+import { useProjectPresence } from '../../composables/useProjectPresence'
 import BaseSelect from '../../components/ui/BaseSelect.vue'
 const ui = useUi(),
   auth = useAuth(),
   project = useProject()
+const { self } = useProjectPresence()
 const small = computed(() => ui.collapsed && !ui.mobileOpen)
 const groups = computed(() => {
   const visible = pages.filter((p) => p.group && auth.can(p.permission))
@@ -80,13 +82,10 @@ function toggle() {
         class="flex items-center justify-center gap-3 rounded-lg border bg-card py-3"
         @click="ui.mobileOpen = false"
       >
-        <span class="relative grid size-8 place-items-center rounded-full bg-primary text-white"
-          >{{ auth.user?.fullName[0]
-          }}<i class="absolute end-0 bottom-0 size-2.5 rounded-full border border-white bg-green-600"
-        /></span>
+        <UserAvatar :user="auth.user" :status="self?.status" :size="34" />
         <div v-if="!small" class="w-36">
-          <strong>{{ auth.user?.fullName }}</strong>
-          <p class="text-xs text-muted">{{ roleLabels[auth.role] }}</p>
+          <strong class="block truncate">{{ auth.user?.fullName }}</strong>
+          <p class="text-xs text-muted">{{ auth.label }}</p>
         </div>
       </RouterLink>
     </footer>

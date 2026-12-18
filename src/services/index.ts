@@ -1,7 +1,7 @@
-import { useQuery, useQueryClient, useMutation } from '@tanstack/vue-query'
+import { useQuery, useQueryClient, useMutation, type QueryClient } from '@tanstack/vue-query'
 import type { DemoData } from './seedData'
-import { read, save } from './mockDb'
-export { resetDemoData } from './mockDb'
+import { read, save, subscribe } from './mockDb'
+export { resetDemoData, syncTabs } from './mockDb'
 export const domainQuery = <K extends keyof DemoData>(key: K) => ({
   queryKey: ['mehregan', key] as const,
   queryFn: () => read(key),
@@ -9,7 +9,11 @@ export const domainQuery = <K extends keyof DemoData>(key: K) => ({
 export function useDomain<K extends keyof DemoData>(key: K) {
   return useQuery(domainQuery(key))
 }
-export function useSaveDomain<K extends keyof DemoData>(key: K) {
+type EditableDomain = Exclude<
+  keyof DemoData,
+  'roles' | 'permissions' | 'members' | 'users' | 'presence' | 'disabledModules'
+>
+export function useSaveDomain<K extends EditableDomain>(key: K) {
   const cache = useQueryClient()
   return useMutation({
     mutationFn: (data: DemoData[K]) => save(key, data),
@@ -21,4 +25,11 @@ export { checkConsumption, reviewVariance } from './warehouse'
 import { warehouseAlerts } from './warehouse'
 export function useWarehouseAlerts() {
   return useQuery({ queryKey: ['mehregan', 'warehouseAlerts'], queryFn: warehouseAlerts })
+}
+
+export function connectCache(cache: QueryClient) {
+  return subscribe((data, keys) => {
+    for (const key of keys) cache.setQueryData(['mehregan', key], structuredClone(data[key]))
+    if (keys.length) void cache.invalidateQueries({ queryKey: ['mehregan', 'warehouseAlerts'] })
+  })
 }

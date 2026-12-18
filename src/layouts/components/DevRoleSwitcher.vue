@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
 import { ChevronsUpDown, RotateCcw, Users } from 'lucide-vue-next'
-import { roleLabels, type RoleKey } from '../../types/rbac'
+import type { RoleId } from '../../types/rbac'
 import { useAuth } from '../../stores/auth'
 import { useProject } from '../../stores/project'
 import { useUi } from '../../stores/ui'
@@ -13,9 +13,9 @@ const auth = useAuth(),
   ui = useUi(),
   router = useRouter(),
   cache = useQueryClient()
-const expanded = ref(true)
-async function switchRole(role: RoleKey) {
-  auth.role = role
+const expanded = ref(false)
+async function switchRole(role: RoleId) {
+  auth.switchRole(role)
   await router.replace('/')
 }
 async function reset() {
@@ -44,9 +44,10 @@ async function reset() {
         <RotateCcw :size="13" />ریست دیتای دمو
       </button>
     </div>
-    <div v-if="expanded" class="mt-2 grid grid-cols-3 gap-1 sm:grid-cols-4">
+    <div v-if="expanded" class="mt-2 grid max-h-56 grid-cols-3 gap-1 overflow-y-auto sm:grid-cols-4">
       <button
-        v-for="(label, key) in roleLabels"
+        v-for="{ name: label, id: key } in auth.roles"
+        :disabled="!auth.assignments.some((m) => m.roleIds.includes(key))"
         :key="key"
         class="rounded px-2 py-2"
         :class="key === auth.role ? 'bg-primary text-white' : 'bg-canvas hover:bg-surface'"

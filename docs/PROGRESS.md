@@ -26,7 +26,7 @@
 - [x] Step 2.5: Shared UI Kit (`src/components/ui/`) + `AppLayout.vue` (referenced from Stitch Screen 1 via MCP) + Dev Role Switcher
 
 ## Phase 3: Feature Screens (1 Stitch Screen per Session)
-- [ ] Step 3.1: Settings, RBAC & Selective Backup (Screen 10) + Profile & Presence (Screen 11)
+- [x] Step 3.1: Settings, RBAC & Selective Backup (Screen 10) + Profile & Presence (Screen 11)
 - [ ] Step 3.2: Master WBS & Productivity Library (Screen 4)
 - [ ] Step 3.3: Project Setup Wizard, Unit Types & Excel BOQ (Screen 5)
 - [ ] Step 3.4: Interactive MSP-Style Gantt & CPM Optimizer (Screen 6)
@@ -74,3 +74,12 @@
 - Created `src/layouts/AppLayout.vue`, `src/layouts/components/{AppSidebar,AppHeader,DevRoleSwitcher}.vue` and `public/brand/fallback.svg`. Used only Stitch Screen 1 for shell proportions. The development switcher resets demo storage, refreshes queries and returns to the PM landing page.
 - Created `src/router/index.ts`, `src/router/pages.ts` and `src/layouts/Placeholder.vue`. Updated `src/app.ts`, `src/App.vue` and `src/style.css`. All 11 screens use lazy placeholders. Feature content and dashboard widgets remain in Phase 3.
 - Added `tests/demo.test.ts`. Verification passed with `npx vue-tsc --noEmit`, `npx vitest run` (64 tests) and `npm run build`. Chromium checks covered desktop and mobile layouts, all eight role destinations, mobile navigation and demo reset.
+
+### Step 3.1 — Settings, access, selective backup and profile
+
+- Used Stitch Screen 10 and Screen 11 as visual references. Updated `src/router/index.ts` and `src/router/pages.ts` to lazy-load `src/views/SettingsView.vue` and `src/views/ProfileView.vue`. Other feature screens remain placeholders.
+- Added `src/components/settings/{RbacMatrix,BackupRestore,UserAssignments,SystemModules}.vue`, `src/composables/{useAction,useRbac,useBackup}.ts` and `src/services/{permissions,seedAccess}.ts`. Updated `src/services/access.ts`, `src/types/rbac.ts`, `src/stores/auth.ts` and `src/components/ui/DataTable.vue`. Settings and administrative operations require the built-in `systemAdmin` role. Its settings grants are fixed. Built-in roles and workflow approval types remain protected. Custom roles use the `custom:` prefix. Disabled or inaccessible landing pages fall back to the profile.
+- Added `src/types/backup.ts` and `src/services/{backup,backupSchema}.ts`. Updated `package.json` and `package-lock.json` for Zod validation. JSON backups include only the selected groups. The users and access group includes memberships, presence, preferences and module settings. Imports are previewed in memory. Confirmed restores replace only checked groups in a single write. The demo clock and snapshot history are excluded from exports.
+- Updated `src/services/{mockDb,index,seedData,planning}.ts` and `src/app.ts`. Existing demo roles are migrated on load. The local database retains up to five snapshots, prunes older snapshots under storage pressure and rejects writes that cannot fit. Cache updates follow successful writes.
+- Added `src/components/profile/{ProfileEditor,AccountPreferences,ColleaguesDirectory}.vue`, `src/components/ui/UserAvatar.vue`, `src/composables/{useProfile,useProjectPresence,useImageUpload}.ts`, `src/services/profile.ts` and `src/types/profile.ts`. Updated `src/stores/project.ts`, `src/layouts/AppLayout.vue` and `src/layouts/components/{AppHeader,AppSidebar,DevRoleSwitcher}.vue`. Canvas bounds are 256 × 256 for avatars and 400 × 256 for signatures. Presence syncs across same-origin tabs using BroadcastChannel with storage events as a fallback. Page activity is ephemeral. Sessions are demo records.
+- Added `tests/{rbac,backup,profile}.test.ts`. Verification passed with `npx vue-tsc --noEmit`, `npx vitest run` (80 tests) and `npm run build`. Chromium checks covered desktop and mobile layouts, permissions, custom roles, assignments, module toggles, image resizing, cross-tab presence, JSON export/import and isolated restore.

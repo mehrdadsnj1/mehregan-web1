@@ -3,24 +3,16 @@ import { ref, computed } from 'vue'
 import { Search, Bell, CalendarDays, Menu } from 'lucide-vue-next'
 import { useAuth } from '../../stores/auth'
 import { useUi } from '../../stores/ui'
-import { useProject } from '../../stores/project'
-import { roleLabels } from '../../types/rbac'
+import UserAvatar from '../../components/ui/UserAvatar.vue'
+import { useProjectPresence } from '../../composables/useProjectPresence'
 import { pages } from '../../router/pages'
-import { useDomain } from '../../services'
 import BaseModal from '../../components/ui/BaseModal.vue'
 import BaseInput from '../../components/ui/BaseInput.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 const ui = useUi(),
-  auth = useAuth(),
-  project = useProject()
-const { data: users } = useDomain('users'),
-  { data: presence } = useDomain('presence')
-const colleagues = computed(
-  () =>
-    presence.value
-      ?.filter((p) => p.projectId === project.active?.id && p.online && p.userId !== auth.user?.id)
-      .map((p) => ({ ...p, name: users.value?.find((u) => u.id === p.userId)?.fullName })) ?? [],
-)
+  auth = useAuth()
+const { online, self } = useProjectPresence()
+const colleagues = computed(() => online.value.filter((p) => p.user.id !== auth.userId))
 const search = ref(false),
   term = ref('')
 const results = computed(() =>
@@ -39,7 +31,7 @@ const today = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'long', timeZone: 'A
       <h1 class="truncate text-base font-bold lg:text-lg">{{ $route.meta.title }}</h1>
       <StatusBadge class="max-xl:hidden"><CalendarDays :size="14" />{{ today }}</StatusBadge>
     </div>
-    <div class="flex shrink-0 items-center gap-3 lg:gap-5">
+    <div class="flex shrink-0 items-center gap-1.5 sm:gap-3 lg:gap-5">
       <button
         class="flex items-center gap-2 rounded-md border bg-canvas p-2 text-xs text-muted"
         aria-label="جستجو"
@@ -60,22 +52,18 @@ const today = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'long', timeZone: 'A
             aria-label="همکاران آنلاین"
           >
             <span class="hidden md:block">همکاران آنلاین</span>
-            <span class="flex -space-x-2"
-              ><span
-                v-for="(p, i) in colleagues.slice(0, 3)"
-                :key="p.userId"
-                class="grid size-7 place-items-center rounded-full border-2 border-white font-bold"
-                :class="['bg-surface', 'bg-[#DCE7DE]', 'bg-[#F3DFC0]'][i]"
-                >{{ p.name?.[0] }}</span
-              ></span
-            >
+            <span class="flex -space-x-2">
+              <UserAvatar v-for="p in colleagues.slice(0, 3)" :key="p.user.id" :user="p.user" :size="26" />
+              <span v-if="!colleagues.length">۰</span>
+            </span>
           </summary>
-          <div class="absolute end-0 top-10 w-48 rounded-lg border bg-white p-3 shadow-lg">
-            <p v-for="p in colleagues" :key="p.userId" class="flex items-center gap-2 py-2">
-              <i class="size-2 rounded-full" :class="p.status === 'busy' ? 'bg-warning' : 'bg-success'" />{{
-                p.name
+          <div class="absolute end-0 top-10 w-56 rounded-lg border bg-white p-3 shadow-lg">
+            <p v-for="p in colleagues" :key="p.user.id" class="flex items-center gap-2 py-2">
+              <UserAvatar :user="p.user" :status="p.status" :size="26" />
+              {{ p.user.fullName
               }}<small class="ms-auto text-muted">{{ p.status === 'busy' ? 'مشغول' : 'آنلاین' }}</small>
             </p>
+            <RouterLink to="/profile" class="block border-t pt-2 text-primary">همه همکاران پروژه</RouterLink>
           </div>
         </details>
       </div>
@@ -85,9 +73,14 @@ const today = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'long', timeZone: 'A
           >۱</span
         >
       </button>
-      <span class="hidden border-s ps-4 text-sm font-medium text-primary sm:block">{{
-        roleLabels[auth.role]
-      }}</span>
+      <RouterLink
+        to="/profile"
+        aria-label="پروفایل من"
+        class="flex items-center gap-2 text-sm font-medium text-primary sm:border-s sm:ps-4"
+        ><UserAvatar :user="auth.user" :status="self?.status" :size="32" /><span class="hidden sm:block">{{
+          auth.label
+        }}</span></RouterLink
+      >
     </div>
   </header>
   <BaseModal v-model="search" title="جستجو در سامانه"

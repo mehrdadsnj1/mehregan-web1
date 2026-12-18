@@ -1,33 +1,110 @@
 import { seedData, type DemoData } from './seedData'
+import { home } from '../types/rbac'
+import type { Snapshot } from '../types/backup'
+import { builtIn, normalizeRole, permissionCatalog } from './permissions'
+
 const key = 'mehregan.demo.v1'
-function restore(): DemoData {
+export type Database = DemoData & { snapshots: Snapshot[] }
+function fresh(): Database {
+  return { ...seedData(), snapshots: [] }
+}
+function load(): Database {
   try {
     const raw = globalThis.localStorage?.getItem(key)
     if (raw) {
-      const data = JSON.parse(raw)
-      if (data?.projects?.length && data.users?.length && data.roles?.length) return data
+      const data: Database = JSON.parse(raw)
+      if (data.projects?.length && data.users?.length && data.roles?.length) {
+        data.roles = data.roles.map((r) =>
+          normalizeRole({ ...r, landing: r.landing ?? (builtIn(r.id) ? home[r.id] : 'profile') }),
+        )
+        data.permissions = permissionCatalog()
+        data.disabledModules ??= []
+        data.snapshots = (data.snapshots ?? []).slice(0, 5)
+        return data
+      }
     }
   } catch {
-    /* Storage may be disabled. */
+    /* No usable demo yet. */
   }
-  return seedData()
+  return fresh()
 }
-let state = restore()
-function commit(next: DemoData) {
-  state = next
-  try {
-    globalThis.localStorage?.setItem(key, JSON.stringify(state))
-  } catch {
-    /* In-memory fallback */
+let state = load()
+type Listener = (data: DemoData, keys: (keyof DemoData)[]) => void
+const subscribers = new Set<Listener>()
+export function subscribe(listener: Listener) {
+  subscribers.add(listener)
+  return () => {
+    subscribers.delete(listener)
   }
+}
+function publish(next: Database) {
+  const keys = (Object.keys(next) as (keyof Database)[]).filter(
+    (k): k is keyof DemoData => k !== 'snapshots' && JSON.stringify(state[k]) !== JSON.stringify(next[k]),
+  )
+  state = next
+  for (const listener of subscribers) listener(next, keys)
+}
+let channel: BroadcastChannel | undefined
+export function syncTabs() {
+  function refresh() {
+    publish(load())
+  }
+  function onStorage(e: StorageEvent) {
+    if (e.key === key) refresh()
+  }
+  if (typeof BroadcastChannel !== 'undefined') {
+    channel = new BroadcastChannel(key)
+    channel.onmessage = refresh
+  } else window.addEventListener('storage', onStorage)
+  return () => {
+    channel?.close()
+    channel = undefined
+    window.removeEventListener('storage', onStorage)
+  }
+}
+function commit(next: Database, retainingNewSnapshot = false) {
+  next.snapshots = next.snapshots.slice(0, 5)
+  // Keep room for other origin data and evict oldest history before touching live data.
+  for (;;) {
+    const json = JSON.stringify(next)
+    try {
+      if (json.length > 2_000_000) throw new DOMException('Storage budget', 'QuotaExceededError')
+      globalThis.localStorage?.setItem(key, json)
+      break
+    } catch (error) {
+      if (
+        (error as Error).name === 'QuotaExceededError' &&
+        next.snapshots.length > (retainingNewSnapshot ? 1 : 0)
+      ) {
+        next.snapshots.pop()
+        continue
+      }
+      throw new Error('ذخیره انجام نشد. فضای ذخیره‌سازی مرورگر را بررسی کنید.')
+    }
+  }
+  publish(next)
+  channel?.postMessage('updated')
+}
+export function inspect() {
+  return structuredClone(state)
+}
+export function transaction<T>(change: (draft: Database) => T) {
+  const draft = inspect()
+  const result = change(draft)
+  commit(draft, draft.snapshots.length > state.snapshots.length)
+  return structuredClone(result)
 }
 export async function resetDemoData() {
-  commit(seedData())
+  commit(fresh())
 }
 export async function read<K extends keyof DemoData>(domain: K): Promise<DemoData[K]> {
   return structuredClone(state[domain])
 }
-export async function save<K extends keyof DemoData>(domain: K, value: DemoData[K]) {
-  commit({ ...state, [domain]: JSON.parse(JSON.stringify(value)) })
-  return read(domain)
+export async function save<
+  K extends Exclude<keyof DemoData, 'roles' | 'permissions' | 'members' | 'disabledModules'>,
+>(domain: K, value: DemoData[K]) {
+  return transaction((draft) => {
+    draft[domain] = JSON.parse(JSON.stringify(value))
+    return draft[domain]
+  })
 }

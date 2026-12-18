@@ -11,7 +11,7 @@ import {
   Settings,
   UserRound,
 } from 'lucide-vue-next'
-import type { RoleKey } from '../types/rbac'
+export { home } from '../types/rbac'
 export const pages = [
   {
     path: 'dashboard',
@@ -73,13 +73,3 @@ export const pages = [
   { path: 'settings', title: 'تنظیمات سامانه', icon: Settings, permission: 'settings.read' },
   { path: 'profile', title: 'پروفایل کاربری', icon: UserRound },
 ]
-export const home: Record<RoleKey, string> = {
-  systemAdmin: 'settings',
-  projectManager: 'dashboard',
-  projectControlManager: 'gantt',
-  executiveManager: 'reviews',
-  siteSupervisor: 'daily',
-  warehouseKeeper: 'warehouse',
-  procurement: 'purchases',
-  technicalOffice: 'statements',
-}

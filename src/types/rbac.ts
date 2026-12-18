@@ -11,6 +11,13 @@ export const roleLabels = {
 
 export type RoleKey = keyof typeof roleLabels
 
+export type RoleId = RoleKey | `custom:${string}`
+export interface Actor {
+  userId: string
+  role: RoleId
+  projectId: string
+}
+
 export interface User {
   id: string
   fullName: string
@@ -18,12 +25,21 @@ export interface User {
   email?: string
   avatarUrl?: string
   signatureUrl?: string
-  roleIds: RoleKey[]
+  preferences?: import('./profile').Preferences
+  roleIds: RoleId[]
 }
 
 export type BackupDomain =
-  | 'wbs' | 'projects' | 'gantt' | 'dailyReports' | 'warehouse'
-  | 'procurement' | 'statements' | 'users' | 'rbac' | 'settings'
+  | 'wbs'
+  | 'projects'
+  | 'gantt'
+  | 'dailyReports'
+  | 'warehouse'
+  | 'procurement'
+  | 'statements'
+  | 'users'
+  | 'rbac'
+  | 'settings'
 
 export interface Permission {
   id: string
@@ -32,22 +48,25 @@ export interface Permission {
 }
 
 export interface Role {
-  id: RoleKey
+  id: RoleId
+  name: string
+  landing: string
   permissionIds: string[]
 }
 
 export interface ProjectMember {
   projectId: string
   userId: string
-  roleIds: RoleKey[]
+  roleIds: RoleId[]
 }
 
 export interface ProjectPresence {
   projectId: string
   userId: string
   online: boolean
-  status?: "online" | "busy" | "offline"
+  status?: 'online' | 'busy' | 'offline'
   lastSeenAt: string
+  activity?: string
 }
 
 export interface Approval<R extends RoleKey> {
@@ -58,8 +77,7 @@ export interface Approval<R extends RoleKey> {
 }
 
 export type BackupSelection =
-  | { scope: 'full' }
-  | { scope: 'selective'; domains: [BackupDomain, ...BackupDomain[]] }
+  { scope: 'full' } | { scope: 'selective'; domains: [BackupDomain, ...BackupDomain[]] }
 
 export interface SystemBackupSnapshot {
   id: string
@@ -73,4 +91,15 @@ export interface RestoreRequest {
   snapshotId: string
   selection: BackupSelection
   requestedBy: string
+}
+
+export const home: Record<RoleKey, string> = {
+  systemAdmin: 'settings',
+  projectManager: 'dashboard',
+  projectControlManager: 'gantt',
+  executiveManager: 'reviews',
+  siteSupervisor: 'daily',
+  warehouseKeeper: 'warehouse',
+  procurement: 'purchases',
+  technicalOffice: 'statements',
 }
