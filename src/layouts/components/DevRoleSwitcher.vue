@@ -15,10 +15,12 @@ const auth = useAuth(),
   cache = useQueryClient()
 const expanded = ref(false)
 async function switchRole(role: RoleId) {
+  if (!project.canSwitch()) return
   auth.switchRole(role)
   await router.replace('/')
 }
 async function reset() {
+  if (!project.canSwitch()) return
   await cache.cancelQueries()
   await resetDemoData()
   await cache.resetQueries({ queryKey: ['mehregan'] })

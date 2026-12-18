@@ -10,6 +10,11 @@ import {
 
 import { normalizeRole, permissionCatalog } from './permissions'
 type Grant = `${Permission['domain']}.${Permission['action']}`
+export function projectGrants(id: string): Grant[] {
+  return ['systemAdmin', 'projectManager', 'projectControlManager'].includes(id)
+    ? ['projects.read', 'projects.create', 'projects.update']
+    : []
+}
 const grants: Record<RoleKey, Grant[]> = {
   systemAdmin: ['settings.read', 'rbac.update', 'users.update', 'backup.restore'],
   projectManager: [
@@ -79,7 +84,9 @@ export function seedAccess(projectId: string) {
       id,
       name: roleLabels[id],
       landing: home[id],
-      permissionIds: [...new Set(grants[id].flatMap((p) => [p, p.split('.')[0] + '.read']))],
+      permissionIds: [
+        ...new Set([...grants[id], ...projectGrants(id)].flatMap((p) => [p, p.split('.')[0] + '.read'])),
+      ],
     }),
   )
   return {

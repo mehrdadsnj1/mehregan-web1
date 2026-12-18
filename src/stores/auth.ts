@@ -11,15 +11,28 @@ export const useAuth = defineStore('auth', () => {
   const { data: members } = useDomain('members')
   const { data: roles } = useDomain('roles')
   const { data: disabled } = useDomain('disabledModules')
-  const activeRole = ref<RoleId>('projectManager')
+  const sessionRole = import.meta.env.DEV && globalThis.sessionStorage?.getItem('mehregan.demoRole')
+  const activeRole = ref<RoleId>((sessionRole || 'projectManager') as RoleId)
   const role = computed({ get: () => activeRole.value, set: (id: RoleId) => switchRole(id) })
-  const userId = ref('projectManager')
+  const userId = ref(
+    (sessionRole && globalThis.sessionStorage?.getItem('mehregan.demoUser')) || 'projectManager',
+  )
+  const accessibleProjects = computed(
+    () =>
+      members.value
+        ?.filter((m) => m.userId === userId.value && m.roleIds.includes(role.value))
+        .map((m) => m.projectId) ?? [],
+  )
   const assignments = computed(() => members.value?.filter((m) => m.projectId === project.active?.id) ?? [])
   function switchRole(id: RoleId, preferred?: string) {
     const candidates = assignments.value.filter((m) => m.roleIds.includes(id))
     activeRole.value = id
     userId.value =
       candidates.find((m) => m.userId === (preferred ?? id))?.userId ?? candidates[0]?.userId ?? ''
+    if (import.meta.env.DEV) {
+      globalThis.sessionStorage?.setItem('mehregan.demoRole', id)
+      globalThis.sessionStorage?.setItem('mehregan.demoUser', userId.value)
+    }
   }
 
   const user = computed(() => users.value?.find((u) => u.id === userId.value))
@@ -51,6 +64,7 @@ export const useAuth = defineStore('auth', () => {
     label,
     roles,
     assignments,
+    accessibleProjects,
     switchRole,
     actor,
     landing,

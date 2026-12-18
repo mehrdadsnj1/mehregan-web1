@@ -35,6 +35,7 @@ interface ExpansionOptions {
     maxCrews: number
   }>
   manualTasks?: readonly Extract<ProjectTask, { source: 'manual' }>[]
+  previousTasks?: ReadonlyMap<string, ProjectTask>
   manualLinks?: readonly Omit<TaskDependency, 'source'>[]
 }
 
@@ -66,10 +67,10 @@ export function expandProject(
     if (!old || edge.lagDays > old.lagDays) edges.set(key, edge)
   }
 
-  function chain(previous: ProjectTask[], next: ProjectTask[], source: 'layout' | 'crewContinuity') {
+  function chain(previous: ProjectTask[], next: ProjectTask[], source: 'layout' | 'crewContinuity', overlapDays = 0) {
     for (const before of previous) {
       for (const after of next) {
-        add({ predecessorTaskId: before.id, successorTaskId: after.id, type: 'FS', lagDays: 0, source })
+        add({ predecessorTaskId: before.id, successorTaskId: after.id, type: 'FS', lagDays: overlapDays ? -overlapDays : 0, source })
       }
     }
   }
@@ -87,13 +88,15 @@ export function expandProject(
         throw new Error('Invalid BOQ activity, space or unit: ' + line.wbsItemId)
       }
       const assignment = options.assignments?.get(item.id)
+      const setting = project.execution?.specialties.find(s => s.specialty === item.specialty)
       const { averageDailyRate, minimumDailyRate } = item.productivity
       const task: ProjectTask = {
         id: JSON.stringify([project.id, floorId, unitId, space.id, item.id]),
         projectId: project.id, source: 'wbs', wbsItemId: item.id, name: item.name,
         location: { floorId, unitId, spaceId: space.id }, volume: line.quantity,
         dailyRate: options.productivity === 'minimum' ? minimumDailyRate : averageDailyRate,
-        crews: assignment?.crews ?? 1, maxCrews: assignment?.maxCrews ?? 1,
+        crews: assignment?.crews ?? setting?.crews ?? 1,
+        maxCrews: assignment?.maxCrews ?? setting?.maxCrews ?? 1,
         ...(assignment?.crewId && { crewId: assignment.crewId }),
         ...(assignment?.contractorId && { contractorId: assignment.contractorId }),
         progressPercent: 0, spaceReady: false,
@@ -102,8 +105,16 @@ export function expandProject(
           return amount.kind === 'material' ? [{ itemId: amount.itemId, quantity: amount.quantity }] : []
         }),
       }
+      const previous = options.previousTasks?.get(task.id)
+      if (previous) {
+        task.progressPercent = previous.progressPercent
+        task.spaceReady = previous.spaceReady
+        if (previous.availableFrom) task.availableFrom = previous.availableFrom
+        if (previous.contractorId) task.contractorId = previous.contractorId
+        if (previous.crewId) task.crewId = previous.crewId
+      }
       unitTasks.push(task)
-      const specialty = assignment?.specialty ?? item.productivity.baseCrew[0]?.trade ?? item.name
+      const specialty = assignment?.specialty ?? (project.execution ? item.specialty : item.productivity.baseCrew[0]?.trade) ?? item.name
       const key = JSON.stringify([task.contractorId, task.crewId, specialty])
       const batch = crews.get(key) ?? []
       batch.push(task)
@@ -120,7 +131,7 @@ export function expandProject(
         }
       }
     }
-    if (options.crewContinuity) {
+    if (options.crewContinuity ?? project.execution?.crewContinuity) {
       for (const [key, batch] of crews) {
         chain(lastCrew.get(key) ?? [], batch, 'crewContinuity')
         lastCrew.set(key, batch)
@@ -129,8 +140,10 @@ export function expandProject(
     return unitTasks
   }
 
+  let previousFloor: ProjectTask[] = []
   for (const group of project.floorGroups) {
-    let previousFloor: ProjectTask[] = []
+    if (!Number.isSafeInteger(group.overlapDays ?? 0) || (group.overlapDays ?? 0) < 0)
+      throw new RangeError('Invalid floor overlap')
     for (const floor of group.floors) {
       const floorTasks: ProjectTask[] = []
       let previousUnit: ProjectTask[] = []
@@ -142,7 +155,7 @@ export function expandProject(
         previousUnit = current
       }
       if (!floorTasks.length) continue
-      if (group.floorMode === 'serial') chain(previousFloor, floorTasks, 'layout')
+      if (group.floorMode === 'serial') chain(previousFloor, floorTasks, 'layout', group.overlapDays)
       tasks.push(...floorTasks)
       previousFloor = floorTasks
     }
@@ -157,7 +170,57 @@ export function expandProject(
   const dependencies = [...edges.values()].filter(edge =>
     !overridden.has(JSON.stringify([edge.predecessorTaskId, edge.successorTaskId])))
   for (const link of manual) dependencies.push({ ...link, source: 'manual' })
+  if (project.execution) limitSiteCrews(tasks, dependencies, project.execution.maxCrews)
   return { tasks, dependencies }
+}
+
+// Reserve crew slots in dependency order. A slot can only be reused after its owner finishes.
+function limitSiteCrews(tasks: ProjectTask[], dependencies: TaskDependency[], limit: number) {
+  if (!Number.isSafeInteger(limit) || limit < 1 || tasks.some(t => t.crews > limit))
+    throw new RangeError('Invalid site capacity')
+  if (tasks.reduce((sum,t) => sum + t.crews, 0) <= limit) return
+  const { tasks: timings } = calculateCPM({tasks,dependencies})
+  const events = timings.flatMap((t,i) => [
+    { day: t.es, change: tasks[i]!.crews }, { day: t.ef, change: -tasks[i]!.crews },
+  ]).sort((a,b) => a.day - b.day || a.change - b.change)
+  let peak = 0
+  if (!events.some(e => (peak += e.change) > limit)) return
+
+  const nodes = new Map(tasks.map((task, i) => [task.id, {
+    task, timing:timings[i]!, incoming:0, outgoing:[] as TaskDependency[], start:0,
+  }]))
+  for (const edge of dependencies) {
+    nodes.get(edge.successorTaskId)!.incoming++
+    nodes.get(edge.predecessorTaskId)!.outgoing.push(edge)
+  }
+  const ready = [...nodes.values()].filter(n => !n.incoming)
+  const slots: {id:string; free:number; count:number}[] = [{ id:'', free:0, count:limit }]
+  while (ready.length) {
+    ready.sort((a,b) => Math.max(a.start,a.timing.es) - Math.max(b.start,b.timing.es))
+    const node = ready.shift()!
+    const { task, timing } = node
+    let remaining = task.crews
+    slots.sort((a,b) => a.free - b.free)
+    while (remaining > 0) {
+      const slot = slots[0]!
+      const used = Math.min(remaining, slot.count)
+      remaining -= used
+      slot.count -= used
+      if (slot.free > node.start) {
+        dependencies.push({predecessorTaskId:slot.id, successorTaskId:task.id,type:'FS',lagDays:0,source:'capacity'})
+        node.start = slot.free
+      }
+      if (!slot.count) slots.shift()
+    }
+    const finish = node.start + timing.durationDays
+    slots.push({id:task.id,free:finish,count:task.crews})
+    for (const edge of node.outgoing) {
+      const next = nodes.get(edge.successorTaskId)!
+      const bound = { FS:finish, SS:node.start, FF:finish-next.timing.durationDays }
+      next.start = Math.max(next.start,bound[edge.type] + edge.lagDays)
+      if (--next.incoming === 0) ready.push(next)
+    }
+  }
 }
 
 export interface CpmTask {

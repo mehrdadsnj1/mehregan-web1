@@ -1,13 +1,24 @@
 import type { Approval } from './rbac'
-import type { DependencyType, MaterialAmount, Quantity } from './wbs'
+import type { DependencyType, MaterialAmount, Quantity, SpaceType } from './wbs'
 
 export type JalaliDate = `${number}/${number}/${number}`
 export type ExecutionMode = 'serial' | 'parallel'
+
+export interface ExecutionConfig {
+  crewContinuity: boolean
+  maxCrews: number
+  specialties: { specialty: string; crews: number; maxCrews: number }[]
+}
 
 export interface Project {
   id: string
   name: string
   startDate: JalaliDate
+  startISO?: string
+  code?: string
+  location?: string
+  description?: string
+  execution?: ExecutionConfig
   targetDurationDays?: number
   unitTypes: UnitType[]
   floorGroups: FloorGroup[]
@@ -19,11 +30,13 @@ export interface UnitType {
   name: string
   kind: 'private' | 'common'
   copiedFromId?: string
+  area?: number
   spaces: UnitSpace[]
 }
 
 export interface UnitSpace {
   id: string
+  type?: SpaceType
   name: string
   number: number
   wbsItemIds: string[]
@@ -39,6 +52,7 @@ export interface BoqLine {
 export interface FloorGroup {
   id: string
   floorMode: ExecutionMode
+  overlapDays?: number
   unitMode: ExecutionMode
   unitsPerFloor: { unitTypeId: string; count: number }[]
   floors: Floor[]
@@ -46,6 +60,7 @@ export interface FloorGroup {
 
 export interface Floor {
   id: string
+  label?: string
   number: number
   units: { id: string; unitTypeId: string; label: string }[]
 }
@@ -71,17 +86,14 @@ export type ProjectTask = {
   availableFrom?: JalaliDate
   progressPercent: number
   requiredMaterials: MaterialAmount[]
-} & (
-  | { source: 'wbs'; wbsItemId: string }
-  | { source: 'manual'; wbsItemId?: never }
-)
+} & ({ source: 'wbs'; wbsItemId: string } | { source: 'manual'; wbsItemId?: never })
 
 export interface TaskDependency {
   predecessorTaskId: string
   successorTaskId: string
   type: DependencyType
   lagDays: number
-  source: 'wbs' | 'manual' | 'crewContinuity' | 'layout'
+  source: 'wbs' | 'manual' | 'crewContinuity' | 'layout' | 'capacity'
 }
 
 export interface ScheduledTask {

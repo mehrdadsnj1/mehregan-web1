@@ -5,6 +5,7 @@ export interface Sheet {
   name: string
   headers: readonly string[]
   rows: Cell[][]
+  hideLastColumn?: boolean
 }
 
 async function workbook() {
@@ -14,13 +15,14 @@ async function workbook() {
 
 export async function writeWorkbook(sheets: Sheet[]): Promise<ArrayBuffer> {
   const book = await workbook()
-  for (const { name, rows, headers } of sheets) {
+  for (const { name, rows, headers, hideLastColumn } of sheets) {
     const sheet = book.addWorksheet(name, { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] })
     sheet.columns = headers.map((header, i) => ({
       header,
       width: Math.min(42, Math.max(16, header.length + 5, ...rows.map((r) => String(r[i]).length + 3))),
     }))
     sheet.addRows(rows)
+    if (hideLastColumn) sheet.getColumn(headers.length).hidden = true
     const head = sheet.getRow(1)
     head.height = 26
     head.eachCell((cell) => {
@@ -32,7 +34,7 @@ export async function writeWorkbook(sheets: Sheet[]): Promise<ArrayBuffer> {
   return book.xlsx.writeBuffer()
 }
 
-export async function readWorkbook(data: ArrayBuffer) {
+export async function readWorkbook(data: ArrayBuffer, expectedSheets?: string[]) {
   if (data.byteLength > 5 * 1024 * 1024) throw new Error('حجم فایل اکسل نباید بیش از ۵ مگابایت باشد.')
   const book = await workbook()
   try {
@@ -40,6 +42,8 @@ export async function readWorkbook(data: ArrayBuffer) {
   } catch {
     throw new Error('فایل اکسل معتبر نیست. از فایل با پسوند ‎.xlsx استفاده کنید.')
   }
+  const extra = expectedSheets && book.worksheets.find(sheet => !expectedSheets.includes(sheet.name))
+  if (extra) throw new Error('برگه «' + extra.name + '» با الگوی پروژه سازگار نیست.')
   return (name: string, headers: readonly string[], accept: (cells: string[], row: number) => void) => {
     const sheet = book.getWorksheet(name)
     if (!sheet || sheet.rowCount > 20001 || !sheet.rowCount)

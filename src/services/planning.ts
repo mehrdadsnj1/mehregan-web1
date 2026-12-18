@@ -206,6 +206,6 @@ export function seedPlan() {
     links,
     tasks,
     schedule,
-    dependencies: network.dependencies,
+    dependencies: [...network.dependencies],
   }
 }

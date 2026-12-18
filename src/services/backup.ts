@@ -1,4 +1,5 @@
 import { migrateWbs } from '../engines/wbsRules'
+import { migrateProjects } from '../engines/projectWizard'
 import { slices, type Slice, type Snapshot } from '../types/backup'
 import type { Actor } from '../types/rbac'
 import type { DemoData } from './seedData'
@@ -63,6 +64,7 @@ export async function restoreSnapshot(actor: Actor, snapshot: Snapshot, domains:
     const selected = pick(snapshot.data, domains)
     Object.assign(db, JSON.parse(JSON.stringify(selected)))
     if (domains.includes('wbs')) migrateWbs(db.wbs)
+    if (domains.includes('projects')) migrateProjects(db)
     if (domains.includes('users')) {
       db.roles = db.roles.map(normalizeRole)
       db.permissions = permissionCatalog()

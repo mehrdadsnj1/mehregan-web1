@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { PanelRight, Settings } from 'lucide-vue-next'
 import { pages } from '../../router/pages'
 import { useAuth } from '../../stores/auth'
@@ -20,7 +20,16 @@ const groups = computed(() => {
     links: visible.filter((p) => p.group === title),
   }))
 })
-const options = computed(() => project.projects?.map((p) => ({ label: p.name, value: p.id })) ?? [])
+const options = computed(
+  () =>
+    project.projects
+      ?.filter((p) => auth.accessibleProjects.includes(p.id))
+      .map((p) => ({ label: p.name, value: p.id })) ?? [],
+)
+const selectionKey = ref(0)
+function choose(id?: string) {
+  if (id && !project.select(id)) selectionKey.value++
+}
 function toggle() {
   if (ui.mobileOpen) ui.mobileOpen = false
   else ui.collapsed = !ui.collapsed
@@ -45,10 +54,11 @@ function toggle() {
     </div>
     <div v-if="!small" class="border-b p-4">
       <BaseSelect
+        :key="selectionKey"
         label="پروژه فعال"
         :options="options"
         :model-value="project.active?.id ?? ''"
-        @update:model-value="project.selected = $event ?? ''"
+        @update:model-value="choose"
       />
     </div>
     <nav class="space-y-3 p-3" aria-label="منوی اصلی">

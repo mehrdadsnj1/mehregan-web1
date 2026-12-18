@@ -36,6 +36,16 @@ const rule = z.union([
 const wbs = z.object({ id: text, code: text, name: text, parentId: text.nullable() })
 const link = { type: z.enum(['FS', 'SS', 'FF']), lagDays: num }
 const mode = z.enum(['serial', 'parallel'])
+const count = z.int().positive()
+const execution = z
+  .object({
+    crewContinuity: flag,
+    maxCrews: count,
+    specialties: z.array(
+      z.object({ specialty: text, crews: count, maxCrews: count }).refine((s) => s.crews <= s.maxCrews),
+    ),
+  })
+  .refine((e) => e.specialties.every((s) => s.crews <= e.maxCrews))
 const project = { id: text, projectId: text }
 const task = z.object({
   ...project,
@@ -114,24 +124,42 @@ const shape = {
         id: text,
         name: text,
         startDate: jalali,
+        startISO: z.iso.date().optional(),
+        code: text.optional(),
+        location: z.string().optional(),
+        description: z.string().optional(),
+        execution: execution.optional(),
+        targetDurationDays: count.optional(),
         unitTypes: z.array(
           z.object({
             id: text,
             name: text,
             kind: z.enum(['private', 'common']),
-            spaces: z.array(z.object({ id: text, name: text, number: num, wbsItemIds: strings })),
+            copiedFromId: text.optional(),
+            area: num.nonnegative().optional(),
+            spaces: z.array(
+              z.object({
+                id: text,
+                name: text,
+                type: z.enum(spaceTypes).optional(),
+                number: num,
+                wbsItemIds: strings,
+              }),
+            ),
           }),
         ),
         floorGroups: z.array(
           z.object({
             id: text,
             floorMode: mode,
+            overlapDays: z.int().nonnegative().optional(),
             unitMode: mode,
             unitsPerFloor: z.array(z.object({ unitTypeId: text, count: num })),
             floors: z.array(
               z.object({
                 id: text,
                 number: num,
+                label: text.optional(),
                 units: z.array(z.object({ id: text, label: text, unitTypeId: text })),
               }),
             ),
@@ -152,7 +180,7 @@ const shape = {
       ...link,
       predecessorTaskId: text,
       successorTaskId: text,
-      source: z.enum(['layout', 'wbs', 'crewContinuity', 'manual']),
+      source: z.enum(['layout', 'wbs', 'crewContinuity', 'manual', 'capacity']),
     }),
   ),
   schedule: z.array(

@@ -3,11 +3,15 @@ import { migrateWbs } from '../engines/wbsRules'
 import { home } from '../types/rbac'
 import type { Snapshot } from '../types/backup'
 import { builtIn, normalizeRole, permissionCatalog } from './permissions'
+import { projectGrants } from './seedAccess'
+import { migrateProjects } from '../engines/projectWizard'
 
 const key = 'mehregan.demo.v1'
-export type Database = DemoData & { snapshots: Snapshot[] }
+export type Database = DemoData & { snapshots: Snapshot[]; setupVersion: number }
 function fresh(): Database {
-  return { ...seedData(), snapshots: [] }
+  const data = seedData()
+  migrateProjects(data)
+  return { ...data, snapshots: [], setupVersion: 1 }
 }
 function load(): Database {
   try {
@@ -15,10 +19,15 @@ function load(): Database {
     if (raw) {
       const data: Database = JSON.parse(raw)
       if (data.projects?.length && data.users?.length && data.roles?.length) {
+        if (!data.setupVersion) {
+          for (const role of data.roles) role.permissionIds.push(...projectGrants(role.id))
+          data.setupVersion = 1
+        }
         data.roles = data.roles.map((r) =>
           normalizeRole({ ...r, landing: r.landing ?? (builtIn(r.id) ? home[r.id] : 'profile') }),
         )
         if (data.wbs) migrateWbs(data.wbs)
+        migrateProjects(data)
         data.permissions = permissionCatalog()
         data.disabledModules ??= []
         data.snapshots = (data.snapshots ?? []).slice(0, 5)
@@ -41,7 +50,8 @@ export function subscribe(listener: Listener) {
 }
 function publish(next: Database) {
   const keys = (Object.keys(next) as (keyof Database)[]).filter(
-    (k): k is keyof DemoData => k !== 'snapshots' && JSON.stringify(state[k]) !== JSON.stringify(next[k]),
+    (k): k is keyof DemoData =>
+      k !== 'snapshots' && k !== 'setupVersion' && JSON.stringify(state[k]) !== JSON.stringify(next[k]),
   )
   state = next
   for (const listener of subscribers) listener(next, keys)
@@ -103,7 +113,19 @@ export async function read<K extends keyof DemoData>(domain: K): Promise<DemoDat
   return structuredClone(state[domain])
 }
 export async function save<
-  K extends Exclude<keyof DemoData, 'roles' | 'permissions' | 'members' | 'disabledModules' | 'wbs' | 'links'>,
+  K extends Exclude<
+    keyof DemoData,
+    | 'roles'
+    | 'permissions'
+    | 'members'
+    | 'disabledModules'
+    | 'wbs'
+    | 'links'
+    | 'projects'
+    | 'tasks'
+    | 'schedule'
+    | 'dependencies'
+  >,
 >(domain: K, value: DemoData[K]) {
   return transaction((draft) => {
     draft[domain] = JSON.parse(JSON.stringify(value))
