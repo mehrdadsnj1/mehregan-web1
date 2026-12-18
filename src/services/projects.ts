@@ -52,6 +52,11 @@ export async function publishProject(actor: Actor, input: SetupProject, create: 
     const current = baseline(db, project.id)
     if (current.version !== version)
       throw new Error('پروژه یا بانک فعالیت‌ها تغییر کرده است. پیش از ثبت، اطلاعات را دوباره بارگیری کنید.')
+    // Only the schedule approval transaction can change an issued baseline.
+    const saved = db.projects[index]
+    delete project.baseline
+    if (saved?.baseline) project.baseline = saved.baseline
+    project.scheduleRevision = saved?.scheduleRevision ?? 0
     project.code = project.code.trim()
     project.name = project.name.trim()
     if (db.projects.some((p) => p.id !== project.id && searchKey(p.code ?? p.id) === searchKey(project.code)))

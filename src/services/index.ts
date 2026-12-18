@@ -33,6 +33,10 @@ export function useSaveDomain<K extends EditableDomain>(key: K) {
 }
 
 export { checkConsumption, reviewVariance } from './warehouse'
+import { operationalSchedule } from './schedule'
+export function useOperationalSchedule() {
+  return useQuery({ queryKey: ['mehregan', 'operationalSchedule'], queryFn: () => operationalSchedule() })
+}
 import { warehouseAlerts } from './warehouse'
 export function useWarehouseAlerts() {
   return useQuery({ queryKey: ['mehregan', 'warehouseAlerts'], queryFn: warehouseAlerts })
@@ -41,6 +45,24 @@ export function useWarehouseAlerts() {
 export function connectCache(cache: QueryClient) {
   return subscribe((data, keys) => {
     for (const key of keys) cache.setQueryData(['mehregan', key], structuredClone(data[key]))
+    if (
+      keys.some((key) =>
+        [
+          'tasks',
+          'schedule',
+          'projects',
+          'dependencies',
+          'wbs',
+          'roles',
+          'members',
+          'disabledModules',
+          'users',
+        ].includes(key),
+      )
+    ) {
+      void cache.invalidateQueries({ queryKey: ['mehregan', 'gantt'] })
+      void cache.invalidateQueries({ queryKey: ['mehregan', 'operationalSchedule'] })
+    }
     if (keys.length) void cache.invalidateQueries({ queryKey: ['mehregan', 'warehouseAlerts'] })
   })
 }

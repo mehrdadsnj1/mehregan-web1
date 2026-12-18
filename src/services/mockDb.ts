@@ -3,7 +3,7 @@ import { migrateWbs } from '../engines/wbsRules'
 import { home } from '../types/rbac'
 import type { Snapshot } from '../types/backup'
 import { builtIn, normalizeRole, permissionCatalog } from './permissions'
-import { projectGrants } from './seedAccess'
+import { migrateGanttGrants, projectGrants } from './seedAccess'
 import { migrateProjects } from '../engines/projectWizard'
 
 const key = 'mehregan.demo.v1'
@@ -11,7 +11,7 @@ export type Database = DemoData & { snapshots: Snapshot[]; setupVersion: number 
 function fresh(): Database {
   const data = seedData()
   migrateProjects(data)
-  return { ...data, snapshots: [], setupVersion: 1 }
+  return { ...data, snapshots: [], setupVersion: 2 }
 }
 function load(): Database {
   try {
@@ -21,7 +21,10 @@ function load(): Database {
       if (data.projects?.length && data.users?.length && data.roles?.length) {
         if (!data.setupVersion) {
           for (const role of data.roles) role.permissionIds.push(...projectGrants(role.id))
-          data.setupVersion = 1
+        }
+        if (!data.setupVersion || data.setupVersion < 2) {
+          migrateGanttGrants(data.roles)
+          data.setupVersion = 2
         }
         data.roles = data.roles.map((r) =>
           normalizeRole({ ...r, landing: r.landing ?? (builtIn(r.id) ? home[r.id] : 'profile') }),

@@ -19,13 +19,15 @@ export function createAppRouter(history: RouterHistory, pinia: Pinia, cache: Que
           component:
             path === 'settings'
               ? () => import('../views/SettingsView.vue')
-              : path === 'project'
-                ? () => import('../views/ProjectWizardView.vue')
-                : path === 'wbs'
-                  ? () => import('../views/MasterWbsView.vue')
-                  : path === 'profile'
-                    ? () => import('../views/ProfileView.vue')
-                    : () => import('../layouts/Placeholder.vue'),
+              : path === 'gantt'
+                ? () => import('../views/GanttView.vue')
+                : path === 'project'
+                  ? () => import('../views/ProjectWizardView.vue')
+                  : path === 'wbs'
+                    ? () => import('../views/MasterWbsView.vue')
+                    : path === 'profile'
+                      ? () => import('../views/ProfileView.vue')
+                      : () => import('../layouts/Placeholder.vue'),
         })),
       },
       { path: '/:pathMatch(.*)*', redirect: '/' },

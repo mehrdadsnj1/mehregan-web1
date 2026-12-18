@@ -107,6 +107,13 @@ export function expandProject(
       }
       const previous = options.previousTasks?.get(task.id)
       if (previous) {
+        if (previous.crewOverride) {
+          task.crews = previous.crews
+          task.crewOverride = true
+        }
+        if (previous.startOffset !== undefined) task.startOffset = previous.startOffset
+        if (previous.durationOverride !== undefined) task.durationOverride = previous.durationOverride
+        if (previous.removedPredecessors) task.removedPredecessors = previous.removedPredecessors
         task.progressPercent = previous.progressPercent
         task.spaceReady = previous.spaceReady
         if (previous.availableFrom) task.availableFrom = previous.availableFrom
@@ -167,6 +174,8 @@ export function expandProject(
   }
   const manual = options.manualLinks ?? []
   const overridden = new Set(manual.map(m => JSON.stringify([m.predecessorTaskId, m.successorTaskId])))
+  for (const task of tasks)
+    for (const id of task.removedPredecessors ?? []) overridden.add(JSON.stringify([id, task.id]))
   const dependencies = [...edges.values()].filter(edge =>
     !overridden.has(JSON.stringify([edge.predecessorTaskId, edge.successorTaskId])))
   for (const link of manual) dependencies.push({ ...link, source: 'manual' })
@@ -174,8 +183,15 @@ export function expandProject(
   return { tasks, dependencies }
 }
 
+export function applySiteCapacity(network: Network, limit?: number): Network {
+  if (limit === undefined) return network
+  const dependencies = network.dependencies.filter(d => d.source !== 'capacity')
+  limitSiteCrews(network.tasks, dependencies, limit)
+  return { tasks: network.tasks, dependencies }
+}
+
 // Reserve crew slots in dependency order. A slot can only be reused after its owner finishes.
-function limitSiteCrews(tasks: ProjectTask[], dependencies: TaskDependency[], limit: number) {
+function limitSiteCrews(tasks: readonly ProjectTask[], dependencies: TaskDependency[], limit: number) {
   if (!Number.isSafeInteger(limit) || limit < 1 || tasks.some(t => t.crews > limit))
     throw new RangeError('Invalid site capacity')
   if (tasks.reduce((sum,t) => sum + t.crews, 0) <= limit) return
@@ -187,7 +203,7 @@ function limitSiteCrews(tasks: ProjectTask[], dependencies: TaskDependency[], li
   if (!events.some(e => (peak += e.change) > limit)) return
 
   const nodes = new Map(tasks.map((task, i) => [task.id, {
-    task, timing:timings[i]!, incoming:0, outgoing:[] as TaskDependency[], start:0,
+    task, timing:timings[i]!, incoming:0, outgoing:[] as TaskDependency[], start:task.startOffset ?? 0,
   }]))
   for (const edge of dependencies) {
     nodes.get(edge.successorTaskId)!.incoming++
@@ -237,11 +253,14 @@ export interface CpmTask {
 // Day zero is the project start. Finish offsets are exclusive.
 export function calculateCPM({ tasks, dependencies }: Network) {
   const nodes = tasks.map(task => {
-    if (!Number.isSafeInteger(task.maxCrews) || task.crews > task.maxCrews) {
+    if (!Number.isSafeInteger(task.crews) || task.crews < 1 || !Number.isSafeInteger(task.maxCrews) || task.crews > task.maxCrews) {
       throw new RangeError('Invalid crew capacity: ' + task.id)
     }
-    const durationDays = calculateDuration(task.volume.value, task.dailyRate, task.crews)
-    return { taskId: task.id, durationDays, es: 0, ls: 0, incoming: 0,
+    const durationDays = task.durationOverride ?? calculateDuration(task.volume.value, task.dailyRate, task.crews)
+    const es = task.startOffset ?? 0
+    if (!Number.isSafeInteger(durationDays) || durationDays < 1 || !Number.isSafeInteger(es) || es < 0)
+      throw new RangeError('مدت یا فاصله از شروع پروژه معتبر نیست.')
+    return { taskId: task.id, durationDays, es, ls: 0, incoming: 0,
       outgoing: [] as { to: number; offset: number }[] }
   })
   const index = new Map(tasks.map((task, i) => [task.id, i]))
@@ -284,11 +303,11 @@ export function calculateCPM({ tasks, dependencies }: Network) {
 }
 
 // Compress tied critical paths together, then trim unnecessary crews while preserving the goal.
-export function optimizeSchedule(network: Network, targetDays: number) {
+export function optimizeSchedule(network: Network, targetDays: number, siteLimit?: number) {
   if (!Number.isSafeInteger(targetDays) || targetDays < 1) throw new RangeError('Invalid target')
-  const baseline = calculateCPM(network)
-  const tasks = network.tasks.map(task => ({ ...task }))
-  const simulate = () => calculateCPM({ tasks, dependencies: network.dependencies })
+  const tasks = network.tasks.map(task => ({ ...task, maxCrews: Math.min(task.maxCrews, siteLimit ?? Infinity) }))
+  const simulate = () => calculateCPM(applySiteCapacity({ tasks, dependencies: network.dependencies }, siteLimit))
+  const baseline = simulate()
   const finishBound = new Set(network.dependencies.filter(d => d.type === 'FF').map(d => d.successorTaskId))
   const startDrivers = new Set(network.dependencies.filter(d => d.type === 'SS').map(d => d.predecessorTaskId))
   let schedule = baseline
@@ -296,7 +315,7 @@ export function optimizeSchedule(network: Network, targetDays: number) {
     const changed = new Map<number, number>()
     schedule.tasks.forEach((timing, i) => {
       const task = tasks[i]!
-      if (timing.isCritical && timing.durationDays > 1 && task.crews < task.maxCrews) {
+      if (timing.isCritical && !task.durationOverride && task.progressPercent < 100 && timing.durationDays > 1 && task.crews < task.maxCrews) {
         changed.set(i, task.crews)
         task.crews = task.maxCrews
       }
@@ -321,7 +340,28 @@ export function optimizeSchedule(network: Network, targetDays: number) {
     }
     if (candidate.durationDays >= schedule.durationDays) {
       for (const [i, crews] of changed) tasks[i]!.crews = crews
-      break
+      // Maxing out tied paths can serialize them. Try smaller increases under a shared site cap.
+      if (siteLimit === undefined) break
+      let best = schedule
+      let counts: number[] = []
+      const trial = () => {
+        const result = simulate()
+        if (result.durationDays < best.durationDays) {
+          best = result
+          counts = tasks.map(t => t.crews)
+        }
+      }
+      for (const [i, crews] of changed) {
+        const task = tasks[i]!
+        task.crews = Math.min(task.maxCrews, crews + 1)
+        trial()
+        task.crews = crews
+      }
+      for (const [i, crews] of changed) tasks[i]!.crews = crews + 1
+      trial()
+      for (const [i, crews] of changed) tasks[i]!.crews = counts[i] ?? crews
+      if (!counts.length) break
+      candidate = best
     }
     schedule = candidate
   }

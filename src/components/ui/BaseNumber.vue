@@ -6,6 +6,7 @@ const props = defineProps<{
   modelValue: number | undefined
   label: string
   integer?: boolean
+  signed?: boolean
   blankZero?: boolean
   disabled?: boolean
 }>()
@@ -26,7 +27,8 @@ watch(
 function input(value?: number | string) {
   const raw = latinDigits(String(value ?? '').trim())
   text.value = fa(raw)
-  const valid = props.integer ? /^\d+$/.test(raw) : /^(?:\d+\.?\d*|\.\d+)$/.test(raw)
+  const digits = props.signed ? raw.replace(/^[+-]/, '') : raw
+  const valid = props.integer ? /^\d+$/.test(digits) : /^(?:\d+\.?\d*|\.\d+)$/.test(digits)
   emit('update:modelValue', !raw && props.blankZero ? 0 : valid ? Number(raw) : NaN)
 }
 </script>
@@ -36,7 +38,7 @@ function input(value?: number | string) {
     :disabled="disabled"
     :aria-label="label"
     :aria-invalid="Number.isNaN(modelValue)"
-    :inputmode="integer ? 'numeric' : 'decimal'"
+    :inputmode="signed ? 'text' : integer ? 'numeric' : 'decimal'"
     dir="ltr"
     class="min-w-0 text-center tabular-nums aria-invalid:border-danger"
     :placeholder="blankZero ? '۰' : ''"

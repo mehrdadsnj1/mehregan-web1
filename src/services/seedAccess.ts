@@ -15,6 +15,7 @@ export function projectGrants(id: string): Grant[] {
     ? ['projects.read', 'projects.create', 'projects.update']
     : []
 }
+export const ganttEdits: Grant[] = ['gantt.create', 'gantt.update', 'gantt.delete']
 const grants: Record<RoleKey, Grant[]> = {
   systemAdmin: ['settings.read', 'rbac.update', 'users.update', 'backup.restore'],
   projectManager: [
@@ -33,6 +34,7 @@ const grants: Record<RoleKey, Grant[]> = {
     'wbs.update',
     'projects.update',
     'gantt.approve',
+    ...ganttEdits,
     'dailyReports.approve',
     'warehouse.read',
   ],
@@ -41,6 +43,17 @@ const grants: Record<RoleKey, Grant[]> = {
   warehouseKeeper: ['warehouse.update', 'procurement.create'],
   procurement: ['procurement.update'],
   technicalOffice: ['statements.update', 'projects.read', 'wbs.read'],
+}
+function defaultPermissions(id: RoleKey) {
+  return [...new Set([...grants[id], ...projectGrants(id)].flatMap((p) => [p, p.split('.')[0] + '.read']))]
+}
+export function migrateGanttGrants(roles: Role[]) {
+  const role = roles.find((r) => r.id === 'projectControlManager')
+  const old = defaultPermissions('projectControlManager').filter(
+    (id) => !ganttEdits.some((edit) => id === edit),
+  )
+  if (role && role.permissionIds.length === old.length && old.every((id) => role.permissionIds.includes(id)))
+    role.permissionIds.push(...ganttEdits)
 }
 export function seedAccess(projectId: string) {
   const keys = Object.keys(roleLabels) as RoleKey[]
@@ -84,9 +97,7 @@ export function seedAccess(projectId: string) {
       id,
       name: roleLabels[id],
       landing: home[id],
-      permissionIds: [
-        ...new Set([...grants[id], ...projectGrants(id)].flatMap((p) => [p, p.split('.')[0] + '.read'])),
-      ],
+      permissionIds: defaultPermissions(id),
     }),
   )
   return {

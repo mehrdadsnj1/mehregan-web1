@@ -55,6 +55,10 @@ const task = z.object({
   dailyRate: num,
   crews: num,
   maxCrews: num,
+  crewOverride: flag.optional(),
+  startOffset: z.int().nonnegative().optional(),
+  durationOverride: count.optional(),
+  removedPredecessors: strings.optional(),
   spaceReady: flag,
   progressPercent: num,
   requiredMaterials: z.array(material),
@@ -99,6 +103,34 @@ const statement = z.object({
 const actual = amount.extend({ asBuiltDrawingUrl: text, approval })
 const permissions = [...permissionCatalog().map((p) => p.id), 'wbs.write']
 const membership = { userId: text, projectId: text }
+const tasks = z.array(
+  z.discriminatedUnion('source', [
+    task.extend({ source: z.literal('manual') }),
+    task.extend({ source: z.literal('wbs'), wbsItemId: text }),
+  ]),
+)
+const dependencies = z.array(
+  z.object({
+    ...link,
+    predecessorTaskId: text,
+    successorTaskId: text,
+    source: z.enum(['layout', 'wbs', 'crewContinuity', 'manual', 'capacity']),
+  }),
+)
+const schedule = z.array(
+  z.object({
+    taskId: text,
+    startDate: jalali,
+    finishDate: jalali,
+    durationDays: num,
+    isCritical: flag,
+    es: num,
+    ef: num,
+    ls: num,
+    lf: num,
+    totalFloat: num,
+  }),
+)
 const shape = {
   wbs: z.array(
     z.discriminatedUnion('kind', [
@@ -130,6 +162,25 @@ const shape = {
         description: z.string().optional(),
         execution: execution.optional(),
         targetDurationDays: count.optional(),
+        scheduleRevision: z.int().nonnegative().optional(),
+        baseline: z
+          .object({
+            ...project,
+            version: count,
+            revision: z.int().nonnegative(),
+            activities: tasks,
+            tasks: schedule,
+            dependencies,
+            durationDays: count,
+            issuedAt: z.iso.datetime(),
+            approval: z.object({
+              role: roleId,
+              userId: text,
+              signedAt: z.iso.datetime(),
+              signatureUrl: text.optional(),
+            }),
+          })
+          .optional(),
         unitTypes: z.array(
           z.object({
             id: text,
@@ -169,34 +220,9 @@ const shape = {
       }),
     )
     .nonempty(),
-  tasks: z.array(
-    z.discriminatedUnion('source', [
-      task.extend({ source: z.literal('manual') }),
-      task.extend({ source: z.literal('wbs'), wbsItemId: text }),
-    ]),
-  ),
-  dependencies: z.array(
-    z.object({
-      ...link,
-      predecessorTaskId: text,
-      successorTaskId: text,
-      source: z.enum(['layout', 'wbs', 'crewContinuity', 'manual', 'capacity']),
-    }),
-  ),
-  schedule: z.array(
-    z.object({
-      taskId: text,
-      startDate: jalali,
-      finishDate: jalali,
-      durationDays: num,
-      isCritical: flag,
-      es: num,
-      ef: num,
-      ls: num,
-      lf: num,
-      totalFloat: num,
-    }),
-  ),
+  tasks,
+  dependencies,
+  schedule,
   reports: z.array(
     z.object({
       ...project,

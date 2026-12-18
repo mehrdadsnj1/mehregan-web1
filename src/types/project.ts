@@ -1,4 +1,4 @@
-import type { Approval } from './rbac'
+import type { RoleId } from './rbac'
 import type { DependencyType, MaterialAmount, Quantity, SpaceType } from './wbs'
 
 export type JalaliDate = `${number}/${number}/${number}`
@@ -20,6 +20,8 @@ export interface Project {
   description?: string
   execution?: ExecutionConfig
   targetDurationDays?: number
+  scheduleRevision?: number
+  baseline?: ScheduleBaseline
   unitTypes: UnitType[]
   floorGroups: FloorGroup[]
   boq: BoqLine[]
@@ -80,6 +82,10 @@ export type ProjectTask = {
   dailyRate: number
   crews: number
   maxCrews: number
+  crewOverride?: boolean
+  startOffset?: number
+  durationOverride?: number
+  removedPredecessors?: string[]
   contractorId?: string
   crewId?: string
   spaceReady: boolean
@@ -116,6 +122,9 @@ export interface ScheduleBaseline {
   tasks: ScheduledTask[]
   dependencies: TaskDependency[]
   durationDays: number
-  approval: Approval<'projectControlManager'>
+  version: number
+  revision: number
+  activities: ProjectTask[]
+  approval: { role: RoleId; userId: string; signedAt: string; signatureUrl?: string }
   issuedAt: string
 }

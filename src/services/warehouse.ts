@@ -8,19 +8,15 @@ import type { DailyTaskLog } from '../types/dailyReport'
 import type { JalaliDate } from '../types/project'
 import { resourceForVolume } from '../engines/scheduler'
 import { read } from './mockDb'
+import { operationalSchedule } from './schedule'
 
 export async function warehouseAlerts() {
-  const [items, tasks, wbs, schedule, today] = await Promise.all([
-    read('items'),
-    read('tasks'),
-    read('wbs'),
-    read('schedule'),
-    read('today'),
-  ])
-  const planned = tasks.flatMap((task) => {
+  const [items, wbs, today] = await Promise.all([read('items'), read('wbs'), read('today')])
+  const issued = operationalSchedule()
+  const tasks = issued.map((row) => row.task)
+  const planned = issued.flatMap(({ task, timing }) => {
     const activity = wbs.find((w) => w.id === task.wbsItemId)
-    const timing = schedule.find((t) => t.taskId === task.id)
-    if (!timing || activity?.kind !== 'activity' || task.progressPercent === 100) return []
+    if (activity?.kind !== 'activity' || task.progressPercent === 100) return []
     return [
       {
         taskId: task.id,
