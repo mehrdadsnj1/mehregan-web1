@@ -1,3 +1,4 @@
+import { migrateWbs } from '../engines/wbsRules'
 import { slices, type Slice, type Snapshot } from '../types/backup'
 import type { Actor } from '../types/rbac'
 import type { DemoData } from './seedData'
@@ -61,6 +62,7 @@ export async function restoreSnapshot(actor: Actor, snapshot: Snapshot, domains:
     // Rebuild solely from the allowlist. Never merge an uploaded object into the database.
     const selected = pick(snapshot.data, domains)
     Object.assign(db, JSON.parse(JSON.stringify(selected)))
+    if (domains.includes('wbs')) migrateWbs(db.wbs)
     if (domains.includes('users')) {
       db.roles = db.roles.map(normalizeRole)
       db.permissions = permissionCatalog()

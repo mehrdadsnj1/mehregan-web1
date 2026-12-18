@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { Search, Bell, CalendarDays, Menu } from 'lucide-vue-next'
+import ResourceAlerts from '../../components/wbs/ResourceAlerts.vue'
+import { Search, CalendarDays, Menu } from 'lucide-vue-next'
 import { useAuth } from '../../stores/auth'
 import { useUi } from '../../stores/ui'
 import UserAvatar from '../../components/ui/UserAvatar.vue'
@@ -67,12 +68,7 @@ const today = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'long', timeZone: 'A
           </div>
         </details>
       </div>
-      <button aria-label="اعلان‌ها" class="relative p-1" @click="ui.notify('به سامانه مهرگان خوش آمدید')">
-        <Bell :size="19" /><span
-          class="absolute -end-1 -top-1 grid size-4 place-items-center rounded-full bg-danger text-[10px] text-white"
-          >۱</span
-        >
-      </button>
+      <ResourceAlerts />
       <RouterLink
         to="/profile"
         aria-label="پروفایل من"

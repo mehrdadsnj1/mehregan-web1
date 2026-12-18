@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { disciplines, spaceTypes } from '../types/wbs'
 import { allSlices, slices, type Snapshot } from '../types/backup'
 import { roleLabels } from '../types/rbac'
 import { modules, permissionCatalog } from './permissions'
@@ -25,6 +26,7 @@ const approval = z.object({
 const rule = z.union([
   material.extend({
     kind: z.enum(['tool', 'material']),
+    perUnit: flag.optional(),
     notify: z.literal('warehouseKeeper'),
     leadTimeDays: num,
   }),
@@ -85,15 +87,17 @@ const statement = z.object({
   }),
 })
 const actual = amount.extend({ asBuiltDrawingUrl: text, approval })
-const permissions = permissionCatalog().map((p) => p.id)
+const permissions = [...permissionCatalog().map((p) => p.id), 'wbs.write']
 const membership = { userId: text, projectId: text }
 const shape = {
   wbs: z.array(
     z.discriminatedUnion('kind', [
-      wbs.extend({ kind: z.literal('group') }),
+      wbs.extend({ kind: z.literal('group'), discipline: z.enum(disciplines).optional() }),
       wbs.extend({
         kind: z.literal('activity'),
         unit: text,
+        specialty: text.optional(),
+        spaceTypes: z.enum(spaceTypes).array().optional(),
         productivity: z.object({
           averageDailyRate: num,
           minimumDailyRate: num,

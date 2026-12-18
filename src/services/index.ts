@@ -11,7 +11,7 @@ export function useDomain<K extends keyof DemoData>(key: K) {
 }
 type EditableDomain = Exclude<
   keyof DemoData,
-  'roles' | 'permissions' | 'members' | 'users' | 'presence' | 'disabledModules'
+  'roles' | 'permissions' | 'members' | 'users' | 'presence' | 'disabledModules' | 'wbs' | 'links'
 >
 export function useSaveDomain<K extends EditableDomain>(key: K) {
   const cache = useQueryClient()

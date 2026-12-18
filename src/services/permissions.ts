@@ -36,8 +36,13 @@ export function protectedPermission(permission: string) {
   return /^(settings|rbac|users|backup)\./.test(permission)
 }
 export function normalizeRole(role: Role): Role {
+  const grants = new Set(role.permissionIds)
+  if (grants.has('wbs.write')) {
+    grants.add('wbs.create')
+    grants.add('wbs.update')
+  }
   const permissions = permissionCatalog().filter(({ id }) =>
-    protectedPermission(id) ? role.id === 'systemAdmin' : role.permissionIds.includes(id),
+    protectedPermission(id) ? role.id === 'systemAdmin' : grants.has(id),
   )
   return {
     ...role,
@@ -45,9 +50,11 @@ export function normalizeRole(role: Role): Role {
     permissionIds: permissions.map((p) => p.id),
   }
 }
-export function allowed(role: Role | undefined, disabled: string[], permission?: string) {
+export function allowed(role: Role | undefined, disabled: string[], permission?: string): boolean {
   if (!permission) return true
   if (!role) return false
+  if (permission === 'wbs.write')
+    return allowed(role, disabled, 'wbs.create') && allowed(role, disabled, 'wbs.update')
   if (protectedPermission(permission)) return role.id === 'systemAdmin'
   return !disabled.includes(permission.split('.')[0]!) && role.permissionIds.includes(permission)
 }

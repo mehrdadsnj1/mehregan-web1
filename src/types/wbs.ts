@@ -31,7 +31,7 @@ export interface MasterWbsDependency {
 export type MasterWbsResourceRule = { leadTimeDays: number } & (
   | { kind: 'activity'; predecessorId: string }
   | { kind: 'labor'; trade: string; notify: 'projectManager' }
-  | ({ kind: 'material' | 'tool'; notify: 'warehouseKeeper' } & MaterialAmount)
+  | ({ kind: 'material' | 'tool'; perUnit?: boolean; notify: 'warehouseKeeper' } & MaterialAmount)
 )
 
 export type MasterWbsItem = {
@@ -40,11 +40,35 @@ export type MasterWbsItem = {
   code: string
   name: string
 } & (
-  | { kind: 'group' }
+  | { kind: 'group'; discipline: Discipline }
   | {
       kind: 'activity'
       unit: string
+      specialty: string
+      spaceTypes: SpaceType[]
       productivity: Productivity
       prerequisites: MasterWbsResourceRule[]
     }
 )
+
+export const disciplines = ['سازه', 'سفت‌کاری', 'نازک‌کاری', 'تأسیسات'] as const
+export const spaceTypes = ['کل واحد', 'اتاق‌خواب', 'سرویس و حمام', 'پذیرایی', 'مشاعات'] as const
+export const units = [
+  'مترمربع',
+  'مترمکعب',
+  'مترطول',
+  'عدد',
+  'کیلوگرم',
+  'تن',
+  'دستگاه',
+  'ست',
+  'مقطوع',
+] as const
+export type Discipline = (typeof disciplines)[number]
+export type SpaceType = (typeof spaceTypes)[number]
+export type WbsActivity = Extract<MasterWbsItem, { kind: 'activity' }>
+export type WbsChapter = Extract<MasterWbsItem, { kind: 'group' }>
+export interface WbsLibrary {
+  wbs: MasterWbsItem[]
+  links: MasterWbsDependency[]
+}

@@ -17,7 +17,7 @@ function edge(from: string, to: string, type: DependencyType = 'FS', lagDays = 0
 }
 
 const wbs: MasterWbsItem[] = ['wall', 'paint'].map(id => ({
-  id, kind: 'activity', code: id, parentId: null, name: id, unit: 'm²', prerequisites: [],
+  id, kind: 'activity', code: id, parentId: null, specialty: id, spaceTypes: ['کل واحد'], name: id, unit: 'm²', prerequisites: [],
   productivity: { averageDailyRate: 25, minimumDailyRate: 20, baseCrew: [{ trade: id, count: 1 }] },
 }))
 const links = [{ predecessorId: 'wall', successorId: 'paint', type: 'FS' as const, lagDays: 0 }]

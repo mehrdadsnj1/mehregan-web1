@@ -12,11 +12,11 @@ export function date(offset: number): JalaliDate {
   return `${jy}/${jm}/${jd}`
 }
 const trades = [
-  ['wall', 'دیوارچینی', 'بنا', 25, 'block', 'بلوک سبک', 'عدد', 300, 4200, 1, 'سازه گستر'],
-  ['plaster', 'اندود گچ', 'گچ‌کار', 35, 'gypsum', 'گچ سفید', 'کیلوگرم', 240, 1600, 2, 'سپیدکاران'],
-  ['floor', 'کفسازی', 'کف‌ساز', 40, 'cement', 'سیمان', 'کیسه', 12, 180, 1, 'بتن آرا'],
-  ['ceiling', 'کناف‌کاری', 'نصاب کناف', 30, 'panel', 'پنل گچی', 'برگ', 14, 84, 7, 'سقف نو'],
-  ['tile', 'سرامیک‌کاری', 'کاشی‌کار', 16, 'ceramic', 'سرامیک پرسلان', 'مترمربع', 32, 6, 15, 'طرح ماندگار'],
+  ['wall', 'دیوارچینی', 'بنا', 25, 'block', 'بلوک سبک', 'عدد', 12, 4200, 1, 'سازه گستر'],
+  ['plaster', 'اندود گچ', 'گچ‌کار', 35, 'gypsum', 'گچ سفید', 'کیلوگرم', 7, 1600, 2, 'سپیدکاران'],
+  ['floor', 'کفسازی', 'کف‌ساز', 40, 'cement', 'سیمان', 'کیسه', 0.4, 180, 1, 'بتن آرا'],
+  ['ceiling', 'کناف‌کاری', 'نصاب کناف', 30, 'panel', 'پنل گچی', 'برگ', 0.5, 84, 7, 'سقف نو'],
+  ['tile', 'سرامیک‌کاری', 'کاشی‌کار', 16, 'ceramic', 'سرامیک پرسلان', 'مترمربع', 1.07, 6, 15, 'طرح ماندگار'],
 ] as const
 export function seedPlan() {
   const items: InventoryItem[] = trades.map(([, , , , id, name, unit, , onHand, leadTimeDays]) => ({
@@ -52,12 +52,13 @@ export function seedPlan() {
     },
   )
   const links: MasterWbsDependency[] = []
-  const wbs: MasterWbsItem[] = ['سفت‌کاری', 'نازک‌کاری'].map((name, i) => ({
+  const wbs: MasterWbsItem[] = (['سفت‌کاری', 'نازک‌کاری'] as const).map((name, i) => ({
     id: 'group' + i,
     code: String(i + 1),
     name,
     parentId: null,
     kind: 'group',
+    discipline: name,
   }))
   trades.forEach(([id, name, trade, rate, itemId, , unit, value, , leadTimeDays], i) => {
     const predecessorId = trades[i - 1]?.[0]
@@ -70,6 +71,8 @@ export function seedPlan() {
       parentId: i ? 'group1' : 'group0',
       kind: 'activity',
       unit: area(1).unit,
+      specialty: trade,
+      spaceTypes: ['پذیرایی', 'مشاعات'],
       productivity: {
         averageDailyRate: rate,
         minimumDailyRate: Math.floor(rate * 0.8),
@@ -88,13 +91,14 @@ export function seedPlan() {
           notify: 'warehouseKeeper',
           leadTimeDays: 2,
         },
-        { kind: 'material', itemId, quantity: { value, unit }, leadTimeDays, notify: 'warehouseKeeper' },
+        { kind: 'material', perUnit: true, itemId, quantity: { value, unit }, leadTimeDays, notify: 'warehouseKeeper' },
         ...(id === 'tile'
           ? [
               {
                 kind: 'material' as const,
                 itemId: 'glue',
-                quantity: { value: 120, unit: 'کیلوگرم' },
+                perUnit: true,
+                quantity: { value: 4, unit: 'کیلوگرم' },
                 notify: 'warehouseKeeper' as const,
                 leadTimeDays: 2,
               },
@@ -103,6 +107,28 @@ export function seedPlan() {
       ],
     })
   })
+  // Library examples outside this project's BOQ.
+  wbs.push(
+    { kind: 'group', id: 'structure', code: '3', name: 'فونداسیون و اسکلت', discipline: 'سازه', parentId: null },
+    { kind: 'group', id: 'services', code: '4', name: 'تأسیسات', discipline: 'تأسیسات', parentId: null },
+  )
+  for (const [id, parentId, code, name, specialty, unit, rate] of [
+    ['footing', 'structure', '3.1', 'آرماتوربندی پی', 'آرماتوربند', 'کیلوگرم', 450],
+    ['columns', 'structure', '3.2', 'بتن‌ریزی ستون‌ها', 'بتن‌ریز', 'مترمکعب', 12],
+    ['conduit', 'services', '4.1', 'لوله‌گذاری برق', 'برق‌کار', 'مترطول', 40],
+    ['plumbing', 'services', '4.2', 'لوله‌کشی آب', 'لوله‌کش', 'مترطول', 30],
+  ] as const) {
+    wbs.push({
+      id, parentId, code, name, specialty, unit, kind: 'activity',
+      spaceTypes: parentId === 'structure' ? ['مشاعات'] : ['کل واحد', 'مشاعات'],
+      productivity: {
+        averageDailyRate: rate,
+        minimumDailyRate: Math.floor(rate * 0.8),
+        baseCrew: [{ trade: specialty, count: 1 }, { trade: 'کارگر', count: 2 }],
+      },
+      prerequisites: [{ kind: 'labor', trade: specialty, leadTimeDays: 15, notify: 'projectManager' }],
+    })
+  }
   const contractors:Contractor[] = trades.map(([id, , trade, , , , , , , , name]) => ({
     id: 'company-' + id,
     name,

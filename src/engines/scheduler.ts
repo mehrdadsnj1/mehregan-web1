@@ -1,6 +1,6 @@
 import { Decimal } from 'decimal.js'
 import type { CrewRecommendation, Floor, FloorGroup, Project, ProjectTask, TaskDependency } from '../types/project'
-import type { MasterWbsDependency, MasterWbsItem } from '../types/wbs'
+import type { MasterWbsDependency, MasterWbsItem, MasterWbsResourceRule } from '../types/wbs'
 
 export function calculateDuration(volume: number, dailyRate: number, crewCount: number): number {
   if (!Number.isFinite(volume) || volume < 0 || !Number.isFinite(dailyRate) || dailyRate <= 0 ||
@@ -10,6 +10,13 @@ export function calculateDuration(volume: number, dailyRate: number, crewCount: 
   const days = new Decimal(volume).div(new Decimal(dailyRate).times(crewCount)).ceil().toNumber()
   if (!Number.isSafeInteger(days)) throw new RangeError('Duration exceeds supported range')
   return Math.max(1, days)
+}
+
+export function resourceForVolume(rule: MasterWbsResourceRule, volume: number) {
+  if (rule.kind !== 'material' || !rule.perUnit) return rule
+  const value = new Decimal(rule.quantity.value).times(volume).toNumber()
+  if (!Number.isFinite(value) || value < 0) throw new RangeError('Invalid material quantity')
+  return { ...rule, perUnit: false, quantity: { ...rule.quantity, value } }
 }
 
 export interface Network {
@@ -90,8 +97,10 @@ export function expandProject(
         ...(assignment?.crewId && { crewId: assignment.crewId }),
         ...(assignment?.contractorId && { contractorId: assignment.contractorId }),
         progressPercent: 0, spaceReady: false,
-        requiredMaterials: item.prerequisites.flatMap(rule =>
-          rule.kind === 'material' ? [{ itemId: rule.itemId, quantity: rule.quantity }] : []),
+        requiredMaterials: item.prerequisites.flatMap(rule => {
+          const amount = resourceForVolume(rule, line.quantity.value)
+          return amount.kind === 'material' ? [{ itemId: amount.itemId, quantity: amount.quantity }] : []
+        }),
       }
       unitTasks.push(task)
       const specialty = assignment?.specialty ?? item.productivity.baseCrew[0]?.trade ?? item.name

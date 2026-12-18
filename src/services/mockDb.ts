@@ -1,4 +1,5 @@
 import { seedData, type DemoData } from './seedData'
+import { migrateWbs } from '../engines/wbsRules'
 import { home } from '../types/rbac'
 import type { Snapshot } from '../types/backup'
 import { builtIn, normalizeRole, permissionCatalog } from './permissions'
@@ -17,6 +18,7 @@ function load(): Database {
         data.roles = data.roles.map((r) =>
           normalizeRole({ ...r, landing: r.landing ?? (builtIn(r.id) ? home[r.id] : 'profile') }),
         )
+        if (data.wbs) migrateWbs(data.wbs)
         data.permissions = permissionCatalog()
         data.disabledModules ??= []
         data.snapshots = (data.snapshots ?? []).slice(0, 5)
@@ -101,7 +103,7 @@ export async function read<K extends keyof DemoData>(domain: K): Promise<DemoDat
   return structuredClone(state[domain])
 }
 export async function save<
-  K extends Exclude<keyof DemoData, 'roles' | 'permissions' | 'members' | 'disabledModules'>,
+  K extends Exclude<keyof DemoData, 'roles' | 'permissions' | 'members' | 'disabledModules' | 'wbs' | 'links'>,
 >(domain: K, value: DemoData[K]) {
   return transaction((draft) => {
     draft[domain] = JSON.parse(JSON.stringify(value))
