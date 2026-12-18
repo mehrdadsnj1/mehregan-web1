@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+@theme static {
+  --font-sans: "Vazirmatn Variable", sans-serif;
+  --color-canvas: #F7F4EB;
+  --color-card: #FFFFFF;
+  --color-border: #E5DEC9;
+  --color-surface: #ECE4CE;
+  --color-primary: #48684D;
+  --color-accent: #B89658;
+  --color-ink: #1E2D20;
+  --color-muted: #5E6B60;
+  --color-success: #2E7D5B;
+  --color-warning: #D4882A;
+  --color-danger: #C2413B;
+}
+
+@layer base {
+  html {
+    @apply bg-canvas font-sans text-ink tabular-nums;
+  }
+
+  *, ::before, ::after {
+    border-color: var(--color-border);
+  }
+}
