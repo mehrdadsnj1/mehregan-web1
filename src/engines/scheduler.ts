@@ -115,6 +115,9 @@ export function expandProject(
         if (previous.durationOverride !== undefined) task.durationOverride = previous.durationOverride
         if (previous.removedPredecessors) task.removedPredecessors = previous.removedPredecessors
         task.progressPercent = previous.progressPercent
+        if (previous.status) task.status = previous.status
+        if (previous.approvedQuantity !== undefined) task.approvedQuantity = previous.approvedQuantity
+        if (previous.appliedReportIds) task.appliedReportIds = previous.appliedReportIds
         task.spaceReady = previous.spaceReady
         if (previous.availableFrom) task.availableFrom = previous.availableFrom
         if (previous.contractorId) task.contractorId = previous.contractorId

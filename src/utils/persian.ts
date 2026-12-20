@@ -12,3 +12,19 @@ export function searchKey(value: string) {
     .replace(/[\s\u200c]/g, '')
     .toLowerCase()
 }
+const timestamp = new Intl.DateTimeFormat('fa-IR', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'Asia/Tehran',
+})
+export function jalaliTime(iso: string) {
+  return timestamp.format(new Date(iso))
+}
+const decimal = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 3 })
+export function faNumber(value: number) {
+  return decimal.format(value)
+}

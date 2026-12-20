@@ -19,9 +19,12 @@ onMounted(() => {
 })
 onUnmounted(() => stop?.())
 watch(
-  () => auth.can(pages.find((p) => p.path === route.name)?.permission),
+  () =>
+    auth.authenticated &&
+    !auth.mustChangePassword &&
+    auth.can(pages.find((p) => p.path === route.name)?.permission),
   (ok) => {
-    if (!ok) void router.replace('/')
+    if (!ok) void router.replace(auth.authenticated && !auth.mustChangePassword ? '/' : { name: 'login' })
   },
 )
 const DevRoleSwitcher = import.meta.env.DEV

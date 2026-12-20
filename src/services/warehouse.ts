@@ -1,4 +1,6 @@
-import { editable } from '../engines/dailyReportRules'
+import { byDay, editable, extraTask, isUnplanned, samePlace } from '../engines/dailyReportRules'
+import type { DailyWorkspace } from './dailyReports'
+import type { VarianceDecision } from '../types/warehouse'
 import {
   auditMaterialVariance,
   lowStockAlerts,
@@ -110,6 +112,90 @@ export async function checkConsumption(
 }
 export async function reviewVariance(taskId: string, options: Parameters<typeof auditMaterialVariance>[1]) {
   return auditMaterialVariance(ledger(taskId), options)
+}
+
+export const wasteLimit = 5
+
+export function varianceRows(data: DailyWorkspace, decisions: VarianceDecision[]) {
+  const reports = data.reports.filter((r) => !editable(r.review))
+  const extras = data.reports.flatMap((r) =>
+    r.taskLogs.filter(isUnplanned).map((log) => ({
+      ...extraTask(data.projectId, log),
+      contractorId: log.contractorId,
+      name: log.title ?? log.description,
+      progressPercent: 0,
+    })),
+  )
+  const tasks = [...data.tasks.map((row) => row.task), ...extras]
+  return tasks.flatMap((task) => {
+    const { floorId, unitId, spaceId } = task.location
+    const transactions = data.transactions.filter(
+      (t) => t.type === 'OUT' && t.taskId === task.id && t.floorId === floorId && t.unitId === unitId,
+    )
+    const entries = reports.flatMap((r) =>
+      r.taskLogs
+        .filter((l) => l.taskId === task.id && samePlace(l.location, task.location))
+        .map((log) => ({ log, date: r.date, approved: r.review.status === 'approved' })),
+    )
+    const dates = [...transactions, ...entries].map((t) => t.date).sort((a, b) => byDay(a) - byDay(b))
+    if (!dates.length) return []
+    const latest = dates.at(-1)!
+    const done =
+      task.progressPercent === 100 || entries.some((e) => e.approved && e.log.status === 'completed')
+    const contractorId = task.contractorId || entries[0]?.log.contractorId || 'site'
+    const contractor =
+      entries[0]?.log.contractorName ||
+      data.tasks.find((t) => t.task.id === task.id)?.contractor ||
+      'نیروهای کارگاه'
+    const place = data.places.find((p) => samePlace(p, task.location))?.label ?? unitId
+    const audit = auditMaterialVariance(
+      { task, transactions, reports },
+      {
+        period: 'weekly',
+        from: dates[0]!,
+        to: latest,
+        status: done ? 'completed' : 'in_progress',
+        allowableWastePercent: wasteLimit,
+      },
+    )
+    return audit.map((row) => {
+      const history = decisions.filter(
+        (d) =>
+          d.projectId === data.projectId &&
+          d.taskId === task.id &&
+          d.floorId === floorId &&
+          d.unitId === unitId &&
+          d.spaceId === spaceId &&
+          d.itemId === row.itemId,
+      )
+      const previous = history.at(-1)
+      const resolution =
+        row.requiresPmDecision &&
+        previous?.contractorId === contractorId &&
+        previous.unit === row.unit &&
+        previous.issued === row.issued &&
+        previous.reported === row.reported &&
+        previous.threshold === wasteLimit
+          ? previous
+          : undefined
+      return {
+        ...row,
+        floorId,
+        spaceId,
+        contractorId,
+        contractor,
+        place,
+        activity: task.name,
+        material: data.items.find((i) => i.id === row.itemId)?.name ?? row.itemId,
+        threshold: wasteLimit,
+        history,
+        resolution,
+        requiresPmDecision: row.requiresPmDecision && !resolution,
+        id: JSON.stringify([data.projectId, floorId, unitId, spaceId, task.id, row.itemId]),
+        version: JSON.stringify([contractorId, row.unit, row.issued, row.reported, previous?.id, wasteLimit]),
+      }
+    })
+  })
 }
 
 export function openWarehouse(actor: Actor) {

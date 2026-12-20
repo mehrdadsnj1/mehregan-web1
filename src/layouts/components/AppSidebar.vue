@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { PanelRight, Settings } from 'lucide-vue-next'
+import { useRouter } from 'vue-router'
+import { LogOut, PanelRight, Settings } from 'lucide-vue-next'
 import { pages } from '../../router/pages'
 import { useAuth } from '../../stores/auth'
 import { useUi } from '../../stores/ui'
@@ -10,7 +11,8 @@ import { useProjectPresence } from '../../composables/useProjectPresence'
 import BaseSelect from '../../components/ui/BaseSelect.vue'
 const ui = useUi(),
   auth = useAuth(),
-  project = useProject()
+  project = useProject(),
+  router = useRouter()
 const { self } = useProjectPresence()
 const small = computed(() => ui.collapsed && !ui.mobileOpen)
 const groups = computed(() => {
@@ -33,6 +35,12 @@ function choose(id?: string) {
 function toggle() {
   if (ui.mobileOpen) ui.mobileOpen = false
   else ui.collapsed = !ui.collapsed
+}
+async function signOut() {
+  if (!project.canSwitch()) return
+  ui.mobileOpen = false
+  await auth.logout()
+  await router.replace({ name: 'login' })
 }
 </script>
 <template>
@@ -98,6 +106,9 @@ function toggle() {
           <p class="text-xs text-muted">{{ auth.label }}</p>
         </div>
       </RouterLink>
+      <button type="button" class="link text-danger hover:bg-danger/10" title="خروج از حساب" @click="signOut">
+        <LogOut :size="18" /><span v-if="!small">خروج از حساب</span>
+      </button>
     </footer>
   </aside>
 </template>

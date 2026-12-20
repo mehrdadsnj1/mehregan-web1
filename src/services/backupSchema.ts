@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { disciplines, spaceTypes } from '../types/wbs'
 import { allSlices, slices, type Snapshot } from '../types/backup'
 import { roleLabels } from '../types/rbac'
+import { decisionLabels } from '../types/warehouse'
 import { modules, permissionCatalog } from './permissions'
 
 const text = z.string().min(1),
@@ -23,7 +24,15 @@ const approval = z.object({
   role: z.enum(Object.keys(roleLabels)),
   signedAt: z.iso.datetime({ offset: true }),
   signatureUrl: text,
+  remark: text.optional(),
 })
+const ordered = (signatures: { role: string; userId: string; signedAt: string }[]) =>
+  new Set(signatures.map((a) => a.userId)).size === signatures.length &&
+  signatures.every(
+    (a, i) =>
+      a.role === ['siteSupervisor', 'executiveManager', 'projectControlManager'][i] &&
+      (i === 0 || Date.parse(a.signedAt) >= Date.parse(signatures[i - 1]!.signedAt)),
+  )
 const rule = z.union([
   material.extend({
     kind: z.enum(['tool', 'material']),
@@ -62,6 +71,9 @@ const task = z.object({
   removedPredecessors: strings.optional(),
   spaceReady: flag,
   progressPercent: num,
+  status: z.enum(['in_progress', 'completed']).optional(),
+  approvedQuantity: num.nonnegative().optional(),
+  appliedReportIds: strings.refine((ids) => new Set(ids).size === ids.length).optional(),
   requiredMaterials: z.array(material),
 })
 const log = z.object({
@@ -117,13 +129,14 @@ const sent = referred.extend({ vendorName: text, proformaInvoiceUrl: text.option
 const amount = z.object({ volume: quantity, amountRial: num.nullable() })
 const statement = z.object({
   ...project,
+  unitPriceRial: num.int().nonnegative().nullable().optional(),
   contractorId: text,
   taskId: text,
   virtual: amount.extend({
     reportId: text,
     taskLogId: text,
     taskStatus: z.literal('completed'),
-    approvals: approval.array().length(3),
+    approvals: approval.array().length(3).refine(ordered),
     issuedAt: text,
   }),
 })
@@ -162,6 +175,18 @@ export const reportSchema = z.object({
   ...project,
   supervisorId: text.optional(),
   revision: z.int().nonnegative().optional(),
+  returns: z
+    .array(
+      z
+        .object({
+          revision: count,
+          approvals: approval.array().min(1).max(2),
+          returnedBy: approval,
+          remarks: text.trim().min(1),
+        })
+        .refine((r) => ordered([...r.approvals, r.returnedBy])),
+    )
+    .optional(),
   projectName: text,
   date: warehouseDate,
   dayOfWeek: text,
@@ -209,9 +234,7 @@ export const reportSchema = z.object({
         (r.status !== 'returned' || !!r.remarks?.trim()) &&
         r.approvals.length ===
           { draft: 0, returned: 0, submitted: 1, fieldApproved: 2, approved: 3 }[r.status] &&
-        r.approvals.every(
-          (a, i) => a.role === ['siteSupervisor', 'executiveManager', 'projectControlManager'][i],
-        ),
+        ordered(r.approvals),
     ),
 })
 const shape = {
@@ -307,6 +330,27 @@ const shape = {
   dependencies,
   schedule,
   reports: reportSchema.array(),
+  varianceDecisions: z.array(
+    z.object({
+      ...project,
+      floorId: text,
+      unitId: text,
+      spaceId: text,
+      taskId: text,
+      contractorId: text,
+      itemId: text,
+      unit: text,
+      issued: num.nonnegative(),
+      reported: num.nonnegative(),
+      variance: num,
+      variancePercent: num.nullable(),
+      threshold: num.min(0).max(100),
+      through: warehouseDate,
+      decision: z.enum(Object.keys(decisionLabels)),
+      explanation: text.trim().min(1),
+      approval: approval.extend({ role: z.literal('projectManager') }),
+    }),
+  ),
   workOrders: z.array(z.object({ projectId: text, supervisorId: text, date: jalali, taskIds: strings })),
   items: z.array(
     z.object({
@@ -359,6 +403,12 @@ const shape = {
       z.object({
         id: text,
         fullName: text,
+        username: z.string().min(1).optional(),
+        passwordHash: z.string().min(1).optional(),
+        passwordSalt: z.string().min(1).optional(),
+        isActive: flag.optional(),
+        mustChangePassword: flag.optional(),
+        lastLoginAt: z.string().optional(),
         roleIds: roleId.array(),
         phone: z.string().optional(),
         email: z.string().optional(),
@@ -386,6 +436,7 @@ const shape = {
 }
 const envelope = z.strictObject({
   version: z.literal(1),
+  setupVersion: z.int().positive().max(6).optional(),
   id: text,
   createdBy: text,
   createdAt: z.iso.datetime(),
@@ -395,7 +446,7 @@ const envelope = z.strictObject({
 export function validateSnapshot(input: unknown): asserts input is Snapshot {
   const result = envelope.safeParse(input)
   if (!result.success) throw new Error('ساختار یا نسخه فایل پشتیبان معتبر نیست.')
-  const { domains, data } = result.data
+  const { domains, data, setupVersion } = result.data
   if (data.purchases && data.transactions) {
     const documents = new Map(data.transactions.map((t) => [t.id, t]))
     const requests = new Map(data.purchases.map((p) => [p.id, p]))
@@ -429,7 +480,9 @@ export function validateSnapshot(input: unknown): asserts input is Snapshot {
         throw new Error(invalid)
     }
   }
-  const keys = domains.flatMap((id) => [...slices[id].keys])
+  const keys = domains
+    .flatMap((id) => [...slices[id].keys])
+    .filter((k) => k !== 'varianceDecisions' || (setupVersion ?? 0) >= 5 || data.varianceDecisions)
   if (
     new Set(domains).size !== domains.length ||
     Object.keys(data).length !== keys.length ||

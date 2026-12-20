@@ -26,7 +26,12 @@ async function reset() {
   await cache.resetQueries({ queryKey: ['mehregan'] })
   project.selected = ''
   ui.collapsed = false
-  await switchRole('projectManager')
+  if (!auth.reconcileSession()) {
+    await auth.logout()
+    await router.replace({ name: 'login' })
+  } else {
+    await switchRole('projectManager')
+  }
   ui.notify('داده‌های دمو بازنشانی شد')
 }
 </script>

@@ -21,6 +21,12 @@ export interface Actor {
 export interface User {
   id: string
   fullName: string
+  username?: string
+  passwordHash?: string
+  passwordSalt?: string
+  isActive?: boolean
+  mustChangePassword?: boolean
+  lastLoginAt?: string
   phone?: string
   email?: string
   avatarUrl?: string

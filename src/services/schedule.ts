@@ -205,11 +205,23 @@ export function operationalSchedule(db: Pick<Database, 'projects' | 'tasks' | 's
       return timing
         ? [
             {
-              task: { ...task, progressPercent: live.get(task.id)?.progressPercent ?? task.progressPercent },
+              task: liveProgress(task, live.get(task.id)),
               timing,
             },
           ]
         : []
     })
   })
+}
+
+function liveProgress(task: ProjectTask, current?: ProjectTask) {
+  if (!current) return task
+  const { progressPercent, status, approvedQuantity, appliedReportIds } = current
+  return {
+    ...task,
+    progressPercent,
+    ...(status && { status }),
+    ...(approvedQuantity !== undefined && { approvedQuantity }),
+    ...(appliedReportIds && { appliedReportIds }),
+  }
 }

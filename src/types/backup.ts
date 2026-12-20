@@ -3,7 +3,7 @@ export const slices = {
   wbs: { label: 'ساختار شکست مادر و راندمان‌ها', keys: ['wbs', 'links'] },
   projects: { label: 'پروژه‌ها و گانت‌چارت', keys: ['projects', 'tasks', 'schedule', 'dependencies'] },
   reports: { label: 'گزارش‌های روزانه و تصاویر', keys: ['reports', 'workOrders'] },
-  warehouse: { label: 'اسناد انبار و تدارکات', keys: ['items', 'transactions', 'purchases'] },
+  warehouse: { label: 'اسناد انبار، تدارکات و مغایرت‌ها', keys: ['items', 'transactions', 'purchases', 'varianceDecisions'] },
   statements: { label: 'صورت‌وضعیت‌ها', keys: ['statements', 'contractors', 'rates'] },
   users: {
     label: 'کاربران و سطوح دسترسی',
@@ -14,6 +14,7 @@ export type Slice = keyof typeof slices
 export const allSlices = Object.keys(slices) as Slice[]
 export interface Snapshot {
   version: 1
+  setupVersion?: number
   id: string
   createdAt: string
   createdBy: string

@@ -23,7 +23,7 @@ it('connects the four report and purchase stages to the ledger and approved bill
   }
   expect(data.statements).toHaveLength(1)
   expect(data.statements[0]?.virtual.reportId).toBe(data.reports[0]?.id)
-  expect(data.statements[0]?.actual.amountRial).toBe(58800000)
+  expect(data.statements[0]?.actual?.amountRial).toBe(58800000)
 })
 it('enforces checkout, lead time, low stock and completed variance', async () => {
   const log = data.reports[3]!.taskLogs[0]!

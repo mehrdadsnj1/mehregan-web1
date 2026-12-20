@@ -100,3 +100,30 @@ export type MaterialVariance = {
   | { completed: false; decision: 'pending' | 'inProgress' }
   | { completed: true; decision: 'pending' | 'allowedWaste' | 'investigate' }
 )
+
+export const decisionLabels = {
+  allowedWaste: 'تأیید به‌عنوان پرت مجاز',
+  returnToWarehouse: 'الزام عودت مازاد به انبار',
+  deductFromStatement: 'کسر از صورت‌وضعیت پیمانکار',
+} as const
+
+export interface VarianceDecision {
+  id: string
+  projectId: string
+  floorId: string
+  unitId: string
+  spaceId: string
+  taskId: string
+  contractorId: string
+  itemId: string
+  unit: string
+  issued: number
+  reported: number
+  variance: number
+  variancePercent: number | null
+  threshold: number
+  through: JalaliDate
+  decision: keyof typeof decisionLabels
+  explanation: string
+  approval: Approval<'projectManager'>
+}

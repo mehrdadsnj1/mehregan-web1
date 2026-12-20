@@ -17,6 +17,7 @@
 | 9 | `node_4938466489262336185` | تطابق و تصویب صورت‌وضعیت پیمانکاران — مهرگان |
 | 10 | `node_10382133981658390087` | تنظیمات سامانه، سطوح دسترسی و پشتیبان‌گیری موردی — مهرگان |
 | 11 | `node_4997743936010953196` | پروفایل کاربری و همکاران آنلاین پروژه — مهرگان |
+| 12 | `node_14057831893813754632` | ورود به سامانه — مهرگان |
 
 ## Phase 2: Foundation, Types & Pure Engines
 - [x] Step 2.1: Scaffold Vue 3 + Vite + TypeScript + Tailwind RTL + Pinia + Vue Router + TanStack Query + Vitest + Design Tokens
@@ -32,7 +33,7 @@
 - [x] Step 3.4: Interactive MSP-Style Gantt & CPM Optimizer (Screen 6)
 - [x] Step 3.5: Warehouse Dashboard (Screen 3) + Procurement Board (Screen 8)
 - [x] Step 3.6: Site Supervisor Daily Workspace & Warehouse Lock (Screen 2)
-- [ ] Step 3.7: Approval Queue & Material Variance Audit (Screen 7)
+- [x] Step 3.7: Approval Queue & Material Variance Audit (Screen 7)
 - [ ] Step 3.8: Virtual vs. Actual Contractor Billing (Screen 9)
 - [ ] Step 3.9: Project Manager Executive Dashboard (Screen 1)
 
@@ -129,3 +130,22 @@
 - Added `src/services/reportMigration.ts` and updated `src/services/{mockDb,seedData,seedAccess,backup,backupSchema}.ts`. Version 4 adds `dailyReports.update` only to unchanged default supervisor grants and resolves older owner and floor links. Project membership, module access, report ownership, revision and stage are checked on writes. Generic report and work order writes are blocked. Reset and selective restore keep their dedicated transaction paths.
 - Added 15 tests in `tests/siteSupervisor.test.ts` and updated the expected database version in `tests/warehouseProcurement.test.ts`. Verification passed with `npx vue-tsc --noEmit`, `npx vitest run` (163 tests across 14 files) and `npm run build`. Vite reports the existing lazy ExcelJS size warning (926.49 kB).
 - Chromium at 1440 and 390 pixels verified the 3A کناف‌کاری lock, a five-panel checkout in a second tab at `/warehouse`, the insufficient quantity warning for six panels, and immediate unlocking for five without reloading. Checks included photo compression and removal, draft reload, extra work, submission, history and PM read-only access. A 360-pixel run verified early departure and issue recording, an earlier checkout for a later working day, and revision and resubmission using a returned-report fixture. The production preview verified read-only history at both primary widths.
+
+### Step 3.7 — Three-stage approval queue and material variance audit
+
+- Used only Stitch Screen 7 (`node_834791599986852161`) as layout and visual reference. Added lazy `/reviews` route in `src/router/index.ts`, `src/views/ApprovalsVarianceView.vue`, and `src/composables/useApprovalsVariance.ts`.
+- Added modular sub-components under `src/components/approvals/`: `{ReviewToolbar,ReportQueue,ReportPanel,ReportDrawer,ApprovalTimeline,ReviewActions,VarianceTable,VarianceDecisionModal}.vue` (all under 110 lines, strict RTL logical properties, tabular Persian numerals).
+- Added `src/engines/approvalRules.ts`, `src/services/approvals.ts`, and `src/services/statements.ts`, and extended `src/services/{warehouse,schedule,dailyReports,mockDb,backupSchema,backup,index,seedAccess,seedData}.ts`, `src/engines/{billing,dailyReportRules,warehouseRules}.ts`, and `src/types/{dailyReport,project,statement,warehouse,backup}.ts`.
+- Enforced strict RBAC separation of duties (`executiveManager` Stage 2 field approval/return, `projectControlManager` Stage 3 final approval/return, `projectManager` variance decisions with read-only report oversight). Atomic `reviewTransaction()` applies Stage 3 final approval, updates live Gantt progress/completion (`appliedReportIds` idempotency without mutating the issued baseline), generates `billing.ts` virtual statements on completed contractor tasks, persists PM variance resolutions, and invalidates `dailyReports`, `gantt`, `operationalSchedule`, `reviews`, `variance`, `warehouse`, and `statements` queries.
+- Added 14 tests in `tests/approvalsVariance.test.ts`. Verification passed with `npx vue-tsc --noEmit`, `npx vitest run` (184 tests across 16 files), and `npm run build` (zero errors).
+- Chromium E2E verification on `http://localhost:5173/` across desktop (`1440×900`) and mobile (`390×844`) verified `/login` auth flow, Executive Manager inspection drawer + Persian return validation + return-to-site round-trip on `/daily` + Stage 2 approval, Project Manager separation of duties + `in_progress` vs. `completed` discrepancy resolution + reload persistence, Project Control Stage 3 final approval reflected at 100% in `/gantt`, mobile drawer/card layouts with zero overflow, and logout/re-login with zero console errors.
+
+### Authentication, Login Screen & System Admin User Provisioning (`setupVersion: 6`)
+
+- Used only Stitch Screen 12 (`node_14057831893813754632`, `screens/login/Login.html`) as layout and visual reference. Added standalone `/login` route in `src/router/index.ts`, `src/views/LoginView.vue`, and `src/components/login/{ArchitecturalBackground,ForcePasswordChangeCard,DevQuickLogin}.vue`.
+- Added `src/utils/password.ts` (salted SHA-256 hashing with pure-JS fallback when `crypto.subtle` is unavailable, secure password generator, and clipboard helper with non-HTTPS fallback) and `src/services/auth.ts` (`login`, `logout`, `changePassword`, `requestPasswordReset`, session persistence).
+- Extended `User` in `src/types/rbac.ts` (`username`, `passwordHash`, `passwordSalt`, `isActive`, `mustChangePassword`, `lastLoginAt`) and upgraded `src/services/{mockDb,seedAccess,backupSchema,backup}.ts` to `setupVersion: 6` with backward-compatible migration for legacy local databases and backups. Seeded demo accounts use deterministic usernames (`admin`, `pm`, `control`, `exec`, `supervisor`, `warehouse`, `procurement`, `technical`) and hashed initial password `Mehregan@1405`.
+- Extended `src/services/access.ts` with admin-only `createUser`, `resetUserPassword`, and `setUserActive` enforcing anti-lockout protection (blocking self-deactivation or removing/deactivating the last active `systemAdmin`). Refactored `src/components/settings/UserAssignments.vue` and added `src/components/settings/{UserCreateDrawer,ResetPasswordModal,CredentialsSummaryModal}.vue`.
+- Updated `src/stores/auth.ts`, `src/router/index.ts`, `src/layouts/AppLayout.vue`, `src/layouts/components/{AppSidebar,DevRoleSwitcher}.vue` for permission-aware post-login redirects, forced first-login password change, reactive session reconciliation on reset/deactivation, Vue Query cache invalidation, and clean logout.
+- Added `tests/authProvisioning.test.ts` (7 tests) and updated `setupVersion` expectations in `tests/{warehouseProcurement,approvalsVariance}.test.ts`. Verification passed with `npx vue-tsc --noEmit`, `npx vitest run` (184 tests across 16 files), and `npm run build`.
+- Chromium E2E verification on `http://localhost:5173/` confirmed clean-slate redirect to `/login`, System Admin login (`admin`), user creation (`a.sharifi`, `انباردار`, `mustChangePassword`), one-time credentials summary + 1-click copy, logout, forced first-login password change with prefilled current password and automatic navigation to `/warehouse`, RBAC enforcement, reload persistence, and zero console errors.

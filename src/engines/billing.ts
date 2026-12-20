@@ -27,7 +27,7 @@ function signedBy(approval: Approval<RoleKey>, role: RoleKey) {
 
 function fullyApproved(approvals: ReportApprovals) {
   const roles = ['siteSupervisor', 'executiveManager', 'projectControlManager'] as const
-  return approvals.length === 3 && roles.every((role, i) => {
+  return approvals.length === 3 && new Set(approvals.map(a => a?.userId)).size === 3 && roles.every((role, i) => {
     const approval = approvals[i]!
     return signedBy(approval, role) &&
       (i === 0 || Date.parse(approval.signedAt) >= Date.parse(approvals[i - 1]!.signedAt))

@@ -9,6 +9,55 @@ import {
 } from '../types/rbac'
 
 import { normalizeRole, permissionCatalog } from './permissions'
+import { hashPasswordSync } from '../utils/password'
+
+export const DEMO_PASSWORD = 'Mehregan@1405'
+export const DEMO_USERNAMES: Record<RoleKey, string> = {
+  systemAdmin: 'admin',
+  projectManager: 'pm',
+  projectControlManager: 'control',
+  executiveManager: 'exec',
+  siteSupervisor: 'supervisor',
+  warehouseKeeper: 'warehouse',
+  procurement: 'procurement',
+  technicalOffice: 'technical',
+}
+
+export function normalizeUsername(value: string) {
+  return value.trim().toLowerCase()
+}
+
+export function migrateUsers(users: User[]) {
+  const taken = new Set(
+    users
+      .map((u) => (u.username ? normalizeUsername(u.username) : ''))
+      .filter(Boolean),
+  )
+  for (const user of users) {
+    if (!user.username?.trim()) {
+      const base =
+        user.id in DEMO_USERNAMES
+          ? DEMO_USERNAMES[user.id as RoleKey]
+          : normalizeUsername(user.id).replace(/[^a-z0-9._-]/g, '') || 'user'
+      let candidate = base
+      let suffix = 2
+      while (taken.has(candidate)) {
+        candidate = `${base}${suffix++}`
+      }
+      user.username = candidate
+      taken.add(candidate)
+    } else {
+      user.username = normalizeUsername(user.username)
+    }
+    if (!user.passwordSalt || !user.passwordHash) {
+      const salt = `mehregan-seed-${user.id}`
+      user.passwordSalt = salt
+      user.passwordHash = hashPasswordSync(DEMO_PASSWORD, salt)
+    }
+    if (typeof user.isActive !== 'boolean') user.isActive = true
+    if (typeof user.mustChangePassword !== 'boolean') user.mustChangePassword = false
+  }
+}
 type Grant = `${Permission['domain']}.${Permission['action']}`
 export function projectGrants(id: string): Grant[] {
   return ['systemAdmin', 'projectManager', 'projectControlManager'].includes(id)
@@ -21,6 +70,7 @@ const grants: Record<RoleKey, Grant[]> = {
   projectManager: [
     'dashboard.read',
     'reviews.read',
+    'reviews.approve',
     'wbs.read',
     'projects.read',
     'gantt.read',
@@ -46,6 +96,12 @@ const grants: Record<RoleKey, Grant[]> = {
 }
 function defaultPermissions(id: RoleKey) {
   return [...new Set([...grants[id], ...projectGrants(id)].flatMap((p) => [p, p.split('.')[0] + '.read']))]
+}
+export function migrateReviewGrants(roles: Role[]) {
+  const role = roles.find((r) => r.id === 'projectManager')
+  const old = defaultPermissions('projectManager').filter((id) => id !== 'reviews.approve')
+  if (role && role.permissionIds.length === old.length && old.every((id) => role.permissionIds.includes(id)))
+    role.permissionIds.push('reviews.approve')
 }
 export function migrateDailyGrants(roles: Role[]) {
   const role = roles.find((r) => r.id === 'siteSupervisor')
@@ -76,10 +132,14 @@ export function seedAccess(projectId: string) {
   const users: User[] = keys.map((role, i) => ({
     id: role,
     fullName: names[i]!,
+    username: DEMO_USERNAMES[role],
     roleIds: [role],
     phone: '0912000000' + i,
     email: role.toLowerCase() + '@example.com',
+    isActive: true,
+    mustChangePassword: false,
   }))
+  migrateUsers(users)
   const members = users.map(({ id, roleIds }) => ({ userId: id, projectId, roleIds }))
   const presence: ProjectPresence[] = keys.map((userId, i) => ({
     projectId,

@@ -91,6 +91,9 @@ export type ProjectTask = {
   spaceReady: boolean
   availableFrom?: JalaliDate
   progressPercent: number
+  status?: 'in_progress' | 'completed'
+  approvedQuantity?: number
+  appliedReportIds?: string[]
   requiredMaterials: MaterialAmount[]
 } & ({ source: 'wbs'; wbsItemId: string } | { source: 'manual'; wbsItemId?: never })
 

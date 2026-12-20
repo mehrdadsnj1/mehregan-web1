@@ -142,7 +142,7 @@ export function auditMaterialVariance(ledger: Ledger, options: AuditOptions) {
       issued: issued.toNumber(), reported: reported.toNumber(), variance: difference.toNumber(),
       variancePercent: percent?.toNumber() ?? null, classification,
       requiresPmDecision: classification === 'discrepancy',
-    }
+    } as const
   })
 }
 

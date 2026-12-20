@@ -89,7 +89,11 @@ function volumeBefore(task: ProjectTask, reports: DailyReport[], through: number
     }
   }
   // A signed entry may already be included in the live Gantt percentage.
-  const official = new Decimal(task.volume.value).mul(task.progressPercent).div(100).minus(approvedHere)
+  const live =
+    task.approvedQuantity !== undefined && task.progressPercent < 100
+      ? new Decimal(task.approvedQuantity)
+      : new Decimal(task.volume.value).mul(task.progressPercent).div(100)
+  const official = live.minus(approvedHere)
   return Decimal.max(approved, official).plus(pending)
 }
 

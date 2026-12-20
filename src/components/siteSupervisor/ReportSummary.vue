@@ -26,6 +26,7 @@ const roles = ['سرپرست کارگاه', 'مدیر اجرایی', 'مدیر �
 </script>
 <template>
   <aside class="grid min-w-0 grid-cols-1 gap-4">
+    <slot name="timeline">
     <BaseCard>
       <template #header
         ><span class="flex items-center gap-2"
@@ -60,6 +61,7 @@ const roles = ['سرپرست کارگاه', 'مدیر اجرایی', 'مدیر �
         >
       </div>
     </BaseCard>
+    </slot>
     <BaseCard v-if="full">
       <template #header>فعالیت‌های ثبت‌شده</template>
       <div

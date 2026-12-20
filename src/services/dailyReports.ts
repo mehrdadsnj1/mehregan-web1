@@ -17,7 +17,7 @@ import { requireSupply } from './supply'
 import { operationalSchedule } from './schedule'
 import { reportSchema } from './backupSchema'
 
-function workspace(db: Database, actor: Actor) {
+export function dailyWorkspace(db: Database, actor: Actor) {
   requireSupply(db, actor, 'dailyReports.read')
   const { projectId } = actor
   const project = db.projects.find((p) => p.id === projectId)!
@@ -55,9 +55,9 @@ function workspace(db: Database, actor: Actor) {
     transactions: db.transactions.filter((t) => t.projectId === projectId),
   }
 }
-export type DailyWorkspace = ReturnType<typeof workspace>
+export type DailyWorkspace = ReturnType<typeof dailyWorkspace>
 export function openDailyReports(actor: Actor) {
-  return workspace(inspect(), actor)
+  return dailyWorkspace(inspect(), actor)
 }
 
 export function newReport(data: DailyWorkspace, actor: Actor, date: JalaliDate): DailyReport {
@@ -91,7 +91,7 @@ function persist(actor: Actor, input: DailyReport, submit: boolean) {
       throw new Error('فقط سرپرست مسئول گزارش مجاز به ثبت است.')
     requireSupply(db, actor, input.id ? 'dailyReports.update' : 'dailyReports.create')
     if (submit) requireSupply(db, actor, 'dailyReports.create')
-    const data = workspace(db, actor)
+    const data = dailyWorkspace(db, actor)
     const date = anchor(input.date).offset(0)
     const previous = data.reports.find((r) => r.id === input.id)
     if (
@@ -106,8 +106,11 @@ function persist(actor: Actor, input: DailyReport, submit: boolean) {
       throw new Error('گزارش تغییر کرده یا قابل ویرایش نیست.')
     if (!previous && data.reports.some((r) => r.date === date && r.supervisorId === actor.userId))
       throw new Error('گزارش این روز قبلاً ثبت شده است.')
+    // Review evidence can only be written by the review service.
+    delete input.returns
     const report: DailyReport = {
       ...input,
+      ...(previous?.returns && { returns: previous.returns }),
       id: previous?.id ?? crypto.randomUUID(),
       date,
       dayOfWeek: weekday(date),

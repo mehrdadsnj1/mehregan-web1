@@ -60,8 +60,15 @@ export interface DailyReportMedia {
 }
 
 type Submission = Approval<'siteSupervisor'>
-type FieldApproval = Approval<'executiveManager'>
-export type ReportApprovals = readonly [Submission, FieldApproval, Approval<'projectControlManager'>]
+type FieldApproval = Approval<'executiveManager'> & { remark?: string }
+type FinalApproval = Approval<'projectControlManager'> & { remark?: string }
+export type ReportApprovals = readonly [Submission, FieldApproval, FinalApproval]
+export interface ReportReturn {
+  revision: number
+  approvals: readonly [Submission] | readonly [Submission, FieldApproval]
+  returnedBy: FieldApproval | FinalApproval
+  remarks: string
+}
 
 export type ReportReview =
   | { status: 'draft'; approvals: readonly [] }
@@ -75,6 +82,7 @@ export interface DailyReport {
   projectId: string
   supervisorId?: string
   revision?: number
+  returns?: ReportReturn[]
   projectName: string
   date: JalaliDate
   dayOfWeek: string

@@ -6,7 +6,13 @@ import { migrateWbs } from '../engines/wbsRules'
 import { home } from '../types/rbac'
 import type { Snapshot } from '../types/backup'
 import { builtIn, normalizeRole, permissionCatalog } from './permissions'
-import { migrateDailyGrants, migrateGanttGrants, projectGrants } from './seedAccess'
+import {
+  migrateDailyGrants,
+  migrateGanttGrants,
+  migrateReviewGrants,
+  migrateUsers,
+  projectGrants,
+} from './seedAccess'
 import { migrateProjects } from '../engines/projectWizard'
 
 const key = 'mehregan.demo.v1'
@@ -15,7 +21,8 @@ function fresh(): Database {
   const data = seedData()
   migrateProjects(data)
   migrateWarehouse(data)
-  return { ...data, snapshots: [], setupVersion: 4 }
+  migrateUsers(data.users)
+  return { ...data, snapshots: [], setupVersion: 6 }
 }
 function load(): Database {
   try {
@@ -48,6 +55,18 @@ function load(): Database {
           migrateReportLinks(data)
           data.setupVersion = 4
         }
+        if (data.setupVersion < 5) {
+          migrateReviewGrants(data.roles)
+          data.setupVersion = 5
+        }
+        if (data.setupVersion < 6) {
+          migrateUsers(data.users)
+          data.setupVersion = 6
+        }
+        migrateUsers(data.users)
+        data.varianceDecisions ??= []
+        data.statements ??= []
+        data.rates ??= []
         data.roles = data.roles.map((r) =>
           normalizeRole({ ...r, landing: r.landing ?? (builtIn(r.id) ? home[r.id] : 'profile') }),
         )
@@ -132,6 +151,15 @@ export function transaction<T>(change: (draft: Database) => T) {
   commit(draft, draft.snapshots.length > state.snapshots.length)
   return structuredClone(result)
 }
+// A competing tab can commit before its BroadcastChannel notification arrives.
+export async function reviewTransaction<T>(change: (draft: Database) => T) {
+  function run() {
+    if (globalThis.localStorage?.getItem?.(key)) publish(load())
+    return transaction(change)
+  }
+  const locks = globalThis.navigator?.locks
+  return locks ? locks.request(key + '.reviews', async () => run()) : run()
+}
 export async function resetDemoData() {
   commit(fresh())
 }
@@ -156,10 +184,13 @@ export async function save<
     | 'transactions'
     | 'reports'
     | 'workOrders'
+    | 'statements'
+    | 'varianceDecisions'
   >,
 >(domain: K, value: DemoData[K]) {
-  if (['reports', 'workOrders'].includes(domain))
-    throw new Error('ثبت گزارش فقط از کارتابل روزانه مجاز است.')
+  if (['statements', 'varianceDecisions'].includes(domain))
+    throw new Error('ثبت این سوابق فقط از مسیر تأیید مجاز است.')
+  if (['reports', 'workOrders'].includes(domain)) throw new Error('ثبت گزارش فقط از کارتابل روزانه مجاز است.')
   if (['items', 'purchases', 'transactions'].includes(domain))
     throw new Error('عملیات انبار و خرید باید از مسیر ثبت سند انجام شود.')
   return transaction((draft) => {

@@ -36,6 +36,7 @@ export type FinalStatement = {
 
 export type ContractorStatement = {
   id: string
+  unitPriceRial?: number | null
   projectId: string
   contractorId: string
   taskId: string
