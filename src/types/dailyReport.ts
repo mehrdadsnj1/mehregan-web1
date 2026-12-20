@@ -36,6 +36,9 @@ export interface DailyTaskLog {
   id: string
   taskId: string
   source: 'workOrder' | 'extra'
+  title?: string
+  justification?: string
+  notes?: string
   trade: string
   contractorId: string
   contractorName: string
@@ -62,6 +65,7 @@ export type ReportApprovals = readonly [Submission, FieldApproval, Approval<'pro
 
 export type ReportReview =
   | { status: 'draft'; approvals: readonly [] }
+  | { status: 'returned'; approvals: readonly []; remarks: string }
   | { status: 'submitted'; approvals: readonly [Submission] }
   | { status: 'fieldApproved'; approvals: readonly [Submission, FieldApproval] }
   | { status: 'approved'; approvals: ReportApprovals }
@@ -69,6 +73,8 @@ export type ReportReview =
 export interface DailyReport {
   id: string
   projectId: string
+  supervisorId?: string
+  revision?: number
   projectName: string
   date: JalaliDate
   dayOfWeek: string

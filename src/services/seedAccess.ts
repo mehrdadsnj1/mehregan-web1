@@ -39,13 +39,19 @@ const grants: Record<RoleKey, Grant[]> = {
     'warehouse.read',
   ],
   executiveManager: ['reviews.read', 'dailyReports.approve', 'gantt.read', 'warehouse.read'],
-  siteSupervisor: ['dailyReports.create', 'gantt.read'],
+  siteSupervisor: ['dailyReports.create', 'dailyReports.update', 'gantt.read'],
   warehouseKeeper: ['warehouse.update', 'procurement.create'],
   procurement: ['procurement.update'],
   technicalOffice: ['statements.update', 'projects.read', 'wbs.read'],
 }
 function defaultPermissions(id: RoleKey) {
   return [...new Set([...grants[id], ...projectGrants(id)].flatMap((p) => [p, p.split('.')[0] + '.read']))]
+}
+export function migrateDailyGrants(roles: Role[]) {
+  const role = roles.find((r) => r.id === 'siteSupervisor')
+  const old = defaultPermissions('siteSupervisor').filter((id) => id !== 'dailyReports.update')
+  if (role && role.permissionIds.length === old.length && old.every((id) => role.permissionIds.includes(id)))
+    role.permissionIds.push('dailyReports.update')
 }
 export function migrateGanttGrants(roles: Role[]) {
   const role = roles.find((r) => r.id === 'projectControlManager')

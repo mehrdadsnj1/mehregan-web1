@@ -1,3 +1,4 @@
+import { editable } from '../engines/dailyReportRules'
 import {
   auditMaterialVariance,
   lowStockAlerts,
@@ -15,7 +16,15 @@ import type { Actor } from '../types/rbac'
 import type { PurchaseRequest, WarehouseTransaction } from '../types/warehouse'
 import type { MaterialAmount } from '../types/wbs'
 import { requireStage, serial, stageOf } from '../engines/procurementRules'
-import { canSupply, getItem, getRequest, getTask, requireSupply, supplyChoices } from './supply'
+import {
+  extraAllocations,
+  canSupply,
+  getItem,
+  getRequest,
+  getTask,
+  requireSupply,
+  supplyChoices,
+} from './supply'
 import { operationalSchedule } from './schedule'
 
 export function warehouseAlerts(db = inspect()) {
@@ -83,9 +92,15 @@ function ledger(taskId: string) {
   const db = inspect()
   const { transactions, reports } = db
   const task =
-    operationalSchedule(db).find((r) => r.task.id === taskId)?.task ?? db.tasks.find((t) => t.id === taskId)
+    operationalSchedule(db).find((r) => r.task.id === taskId)?.task ??
+    db.tasks.find((t) => t.id === taskId) ??
+    extraAllocations(db).find((r) => r.task.id === taskId)?.task
   if (!task) throw new Error('فعالیت یافت نشد')
-  return { task, transactions, reports: reports.filter((r) => r.review.status !== 'draft') }
+  return {
+    task,
+    transactions: transactions.filter((t) => t.type === 'OUT' && t.floorId === task.location.floorId),
+    reports: reports.filter((r) => !editable(r.review)),
+  }
 }
 export async function checkConsumption(
   log: Pick<DailyTaskLog, 'taskId' | 'location' | 'id' | 'materialsConsumed'>,
@@ -100,7 +115,11 @@ export async function reviewVariance(taskId: string, options: Parameters<typeof 
 export function openWarehouse(actor: Actor) {
   const db = inspect()
   requireSupply(db, actor, 'warehouse.read')
-  const choices = supplyChoices(db, actor)
+  const extras = extraAllocations(db)
+  const all = supplyChoices(db, actor, extras)
+  const extraIds = new Map(extras.map((r) => [r.task.id, r.open]))
+  const choices = { ...all, tasks: all.tasks.filter((t) => !extraIds.has(t.value)) }
+  const checkoutTasks = all.tasks.filter((t) => extraIds.get(t.value) !== false)
   const { projectId } = actor
   const items = db.items.filter((i) => i.projectId === projectId)
   const alerts = warehouseAlerts(db)
@@ -147,7 +166,7 @@ export function openWarehouse(actor: Actor) {
     .filter((t) => t.projectId === projectId)
     .reverse()
     .map((t) => {
-      const task = t.type === 'OUT' && choices.tasks.find((a) => a.value === t.taskId)
+      const task = t.type === 'OUT' && all.tasks.find((a) => a.value === t.taskId)
       const target =
         t.type === 'IN'
           ? t.purchaseRequestId
@@ -176,6 +195,7 @@ export function openWarehouse(actor: Actor) {
     }))
   return {
     choices,
+    checkoutTasks,
     items,
     shortages,
     stock,
@@ -233,7 +253,10 @@ export function checkOut(actor: Actor, input: CheckoutInput) {
   return transaction((db) => {
     requireSupply(db, actor, 'warehouse.update')
     const { floorId, unitId, taskId } = input
-    const task = getTask(db, actor, taskId)
+    const extra = extraAllocations(db).find(
+      (r) => r.open && r.task.projectId === actor.projectId && r.task.id === taskId,
+    )
+    const task = extra?.task ?? getTask(db, actor, taskId)
     if (task.location.floorId !== floorId || task.location.unitId !== unitId)
       throw new Error('طبقه و واحد با فعالیت انتخاب‌شده مطابقت ندارند.')
     const recipient = input.recipient.trim()

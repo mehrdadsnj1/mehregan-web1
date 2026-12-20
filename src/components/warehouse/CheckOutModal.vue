@@ -21,12 +21,12 @@ const itemId = ref(props.itemId),
 const item = computed(() => props.data.items.find((i) => i.id === itemId.value))
 const over = computed(() => item.value && quantity.value > item.value.onHand)
 const locations = computed(() =>
-  [...new Map(props.data.choices.tasks.map((t) => [JSON.stringify([t.floorId, t.unitId]), t.location]))].map(
+  [...new Map(props.data.checkoutTasks.map((t) => [JSON.stringify([t.floorId, t.unitId]), t.location]))].map(
     ([value, label]) => ({ value, label }),
   ),
 )
 const tasks = computed(() =>
-  props.data.choices.tasks.filter((t) => JSON.stringify([t.floorId, t.unitId]) === location.value),
+  props.data.checkoutTasks.filter((t) => JSON.stringify([t.floorId, t.unitId]) === location.value),
 )
 watch(location, () => (taskId.value = ''))
 function save() {
@@ -74,7 +74,7 @@ function save() {
       />
       <BaseSelect
         v-model="taskId"
-        label="فعالیت برنامه‌ریزی‌شده"
+        label="فعالیت برنامه‌ریزی‌شده یا مازاد"
         :disabled="!location"
         :options="[
           { value: '', label: 'انتخاب فعالیت' },

@@ -98,12 +98,14 @@ export function seedData() {
       date: day,
       warehouseKeeperId: 'warehouseKeeper',
       unitId,
+      floorId: task.location.floorId,
       taskId: task.id,
     })
     items.find((item) => item.id === material.itemId)!.onHand -= material.quantity.value
     workOrders.push({ projectId, date: day, supervisorId: 'siteSupervisor', taskIds: [task.id] })
     return {
       id: 'report-' + i,
+      supervisorId: 'siteSupervisor',
       projectId,
       projectName: plan.projects[0]!.name,
       date: day,

@@ -1,3 +1,4 @@
+import { migrateReportLinks } from './reportMigration'
 import { projectInventory } from './planning'
 import { migrateWarehouse } from '../engines/procurementRules'
 import { seedData, type DemoData } from './seedData'
@@ -5,7 +6,7 @@ import { migrateWbs } from '../engines/wbsRules'
 import { home } from '../types/rbac'
 import type { Snapshot } from '../types/backup'
 import { builtIn, normalizeRole, permissionCatalog } from './permissions'
-import { migrateGanttGrants, projectGrants } from './seedAccess'
+import { migrateDailyGrants, migrateGanttGrants, projectGrants } from './seedAccess'
 import { migrateProjects } from '../engines/projectWizard'
 
 const key = 'mehregan.demo.v1'
@@ -14,7 +15,7 @@ function fresh(): Database {
   const data = seedData()
   migrateProjects(data)
   migrateWarehouse(data)
-  return { ...data, snapshots: [], setupVersion: 3 }
+  return { ...data, snapshots: [], setupVersion: 4 }
 }
 function load(): Database {
   try {
@@ -30,6 +31,9 @@ function load(): Database {
           data.setupVersion = 2
         }
         data.items ??= []
+        data.reports ??= []
+        data.workOrders ??= []
+        data.tasks ??= []
         data.transactions ??= []
         data.purchases ??= []
         if (data.setupVersion < 3) {
@@ -38,6 +42,11 @@ function load(): Database {
               data.items.push(...projectInventory(project.id))
           }
           data.setupVersion = 3
+        }
+        if (data.setupVersion < 4) {
+          migrateDailyGrants(data.roles)
+          migrateReportLinks(data)
+          data.setupVersion = 4
         }
         data.roles = data.roles.map((r) =>
           normalizeRole({ ...r, landing: r.landing ?? (builtIn(r.id) ? home[r.id] : 'profile') }),
@@ -145,8 +154,12 @@ export async function save<
     | 'items'
     | 'purchases'
     | 'transactions'
+    | 'reports'
+    | 'workOrders'
   >,
 >(domain: K, value: DemoData[K]) {
+  if (['reports', 'workOrders'].includes(domain))
+    throw new Error('ثبت گزارش فقط از کارتابل روزانه مجاز است.')
   if (['items', 'purchases', 'transactions'].includes(domain))
     throw new Error('عملیات انبار و خرید باید از مسیر ثبت سند انجام شود.')
   return transaction((draft) => {

@@ -1,3 +1,4 @@
+import { migrateReportLinks } from './reportMigration'
 import { migrateWarehouse } from '../engines/procurementRules'
 import { migrateWbs } from '../engines/wbsRules'
 import { migrateProjects } from '../engines/projectWizard'
@@ -65,6 +66,14 @@ export async function restoreSnapshot(actor: Actor, snapshot: Snapshot, domains:
     const selected = pick(snapshot.data, domains)
     Object.assign(db, JSON.parse(JSON.stringify(selected)))
     if (domains.includes('warehouse')) migrateWarehouse(db)
+    if (domains.includes('warehouse') || domains.includes('reports')) {
+      // Only migrate the selected slices, preserving unrelated live records.
+      migrateReportLinks({
+        ...db,
+        reports: domains.includes('reports') ? db.reports : [],
+        transactions: domains.includes('warehouse') ? db.transactions : [],
+      })
+    }
     if (domains.includes('wbs')) migrateWbs(db.wbs)
     if (domains.includes('projects')) migrateProjects(db)
     if (domains.includes('users')) {

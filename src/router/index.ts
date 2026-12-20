@@ -13,6 +13,7 @@ const views: Record<string, () => Promise<{ default: Component }>> = {
   project: () => import('../views/ProjectWizardView.vue'),
   wbs: () => import('../views/MasterWbsView.vue'),
   profile: () => import('../views/ProfileView.vue'),
+  daily: () => import('../views/SiteSupervisorView.vue'),
   warehouse: () => import('../views/WarehouseView.vue'),
   purchases: () => import('../views/ProcurementView.vue'),
 }

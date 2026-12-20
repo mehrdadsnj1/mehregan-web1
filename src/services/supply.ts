@@ -1,3 +1,4 @@
+import { editable, isUnplanned, extraTask } from '../engines/dailyReportRules'
 import type { Actor } from '../types/rbac'
 import type { Database } from './mockDb'
 import { allowed } from './permissions'
@@ -37,10 +38,19 @@ export function getTask(db: Database, actor: Actor, taskId: string) {
   if (!row) throw new Error('فعالیت در برنامه اجرایی پروژه یافت نشد.')
   return row.task
 }
-export function supplyChoices(db: Database, actor: Actor) {
+export function extraAllocations(db: Database) {
+  return db.reports.flatMap((r) =>
+    r.taskLogs.filter(isUnplanned).map((log) => ({
+      task: { ...extraTask(r.projectId, log), name: 'مازاد · ' + log.title },
+      timing: { startDate: r.date },
+      open: editable(r.review),
+    })),
+  )
+}
+export function supplyChoices(db: Database, actor: Actor, extras: ReturnType<typeof extraAllocations> = []) {
   const project = db.projects.find((p) => p.id === actor.projectId)!
   const floors = projectFloors(project)
-  const tasks = operationalSchedule(db)
+  const tasks = [...operationalSchedule(db), ...extras]
     .filter((r) => r.task.projectId === project.id)
     .map(({ task, timing }) => {
       const { floorId, unitId, spaceId } = task.location

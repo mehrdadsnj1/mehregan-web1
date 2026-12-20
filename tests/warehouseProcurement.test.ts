@@ -362,7 +362,7 @@ it('upgrades a version 2 local database without changing stock, receipts or revo
     vi.resetModules()
     const { inspect: load } = await import('../src/services/mockDb')
     const db = load()
-    expect(db.setupVersion).toBe(3)
+    expect(db.setupVersion).toBe(4)
     expect(db.purchases[3]).toMatchObject({ code: 'PR-004', receiptTransactionIds: ['in-block'] })
     expect(db.transactions[0]!.documentNumber).toBe('IN-001')
     expect(db.items.filter((i) => i.projectId === projectId)).toEqual(legacy.items)

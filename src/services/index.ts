@@ -28,6 +28,8 @@ type EditableDomain = Exclude<
   | 'items'
   | 'purchases'
   | 'transactions'
+  | 'reports'
+  | 'workOrders'
 >
 export function useSaveDomain<K extends EditableDomain>(key: K) {
   const cache = useQueryClient()
@@ -57,6 +59,7 @@ export function connectCache(cache: QueryClient) {
       keys.some((key) =>
         [
           'tasks',
+          'reports',
           'schedule',
           'projects',
           'dependencies',
@@ -72,7 +75,7 @@ export function connectCache(cache: QueryClient) {
       void cache.invalidateQueries({ queryKey: ['mehregan', 'operationalSchedule'] })
     }
     if (keys.some((key) => key !== 'presence')) {
-      for (const key of ['warehouseAlerts', 'warehouse', 'procurement'])
+      for (const key of ['warehouseAlerts', 'warehouse', 'procurement', 'dailyReports'])
         void cache.invalidateQueries({ queryKey: ['mehregan', key] })
     }
   })

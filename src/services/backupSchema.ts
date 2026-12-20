@@ -68,6 +68,9 @@ const log = z.object({
   id: text,
   taskId: text,
   source: z.enum(['workOrder', 'extra']),
+  title: text.optional(),
+  justification: text.optional(),
+  notes: z.string().optional(),
   trade: text,
   contractorId: text,
   contractorName: text,
@@ -155,6 +158,62 @@ const schedule = z.array(
     totalFloat: num,
   }),
 )
+export const reportSchema = z.object({
+  ...project,
+  supervisorId: text.optional(),
+  revision: z.int().nonnegative().optional(),
+  projectName: text,
+  date: warehouseDate,
+  dayOfWeek: text,
+  engineerIds: strings,
+  attendance: z.array(
+    z
+      .object({
+        workerId: text,
+        name: text,
+        arrivalTime: text,
+        departureTime: text,
+        leftEarly: flag,
+        reason: text.optional(),
+      })
+      .refine((a) => !a.leftEarly || a.reason?.trim()),
+  ),
+  workerActivities: z.array(z.object({ workerId: text, description: text, location, quantity })),
+  taskLogs: log.array(),
+  visits: strings,
+  meetings: strings,
+  warehouseTransactionIds: strings,
+  issues: z.union([
+    z.object({ none: z.literal(true) }),
+    z.object({ none: z.literal(false), items: strings.nonempty() }),
+  ]),
+  media: z
+    .array(
+      z.object({
+        id: text,
+        imageUrl: z.union([image, z.string().regex(/^\/demo\/[\w./-]+$/)]),
+        caption: z.string(),
+        location,
+        taskId: text.optional(),
+      }),
+    )
+    .max(4),
+  review: z
+    .object({
+      status: z.enum(['draft', 'returned', 'submitted', 'fieldApproved', 'approved']),
+      remarks: text.optional(),
+      approvals: approval.array(),
+    })
+    .refine(
+      (r) =>
+        (r.status !== 'returned' || !!r.remarks?.trim()) &&
+        r.approvals.length ===
+          { draft: 0, returned: 0, submitted: 1, fieldApproved: 2, approved: 3 }[r.status] &&
+        r.approvals.every(
+          (a, i) => a.role === ['siteSupervisor', 'executiveManager', 'projectControlManager'][i],
+        ),
+    ),
+})
 const shape = {
   wbs: z.array(
     z.discriminatedUnion('kind', [
@@ -247,40 +306,7 @@ const shape = {
   tasks,
   dependencies,
   schedule,
-  reports: z.array(
-    z.object({
-      ...project,
-      projectName: text,
-      date: jalali,
-      dayOfWeek: text,
-      engineerIds: strings,
-      attendance: z.array(
-        z.object({ workerId: text, name: text, arrivalTime: text, departureTime: text, leftEarly: flag }),
-      ),
-      workerActivities: z.array(z.object({ workerId: text, description: text, location, quantity })),
-      taskLogs: log.array(),
-      visits: strings,
-      meetings: strings,
-      warehouseTransactionIds: strings,
-      issues: z.union([
-        z.object({ none: z.literal(true) }),
-        z.object({ none: z.literal(false), items: strings.nonempty() }),
-      ]),
-      media: z.array(z.object({ id: text, imageUrl: text, caption: z.string(), location })),
-      review: z
-        .object({
-          status: z.enum(['draft', 'submitted', 'fieldApproved', 'approved']),
-          approvals: approval.array(),
-        })
-        .refine(
-          (r) =>
-            r.approvals.length === { draft: 0, submitted: 1, fieldApproved: 2, approved: 3 }[r.status] &&
-            r.approvals.every(
-              (a, i) => a.role === ['siteSupervisor', 'executiveManager', 'projectControlManager'][i],
-            ),
-        ),
-    }),
-  ),
+  reports: reportSchema.array(),
   workOrders: z.array(z.object({ projectId: text, supervisorId: text, date: jalali, taskIds: strings })),
   items: z.array(
     z.object({

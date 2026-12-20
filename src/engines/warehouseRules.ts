@@ -15,7 +15,7 @@ function day(date: JalaliDate) {
 
 type Consumption = Pick<DailyTaskLog, 'id' | 'taskId' | 'location' | 'materialsConsumed'>
 
-interface Ledger {
+export interface Ledger {
   task: Pick<ProjectTask, 'projectId' | 'id' | 'location' | 'requiredMaterials'>
   transactions: readonly WarehouseTransaction[]
   reports: readonly (Pick<DailyReport, 'projectId' | 'date'> & { taskLogs: readonly Consumption[] })[]
@@ -63,6 +63,13 @@ function balances({ task, transactions, reports }: Ledger, to: JalaliDate, from?
     }
   }
   return totals
+}
+
+export function checkoutBalances(ledger: Ledger, asOf: JalaliDate) {
+  return Array.from(balances(ledger, asOf), ([itemId, row]) => ({
+    itemId, unit: row.unit, issued: row.issued.toNumber(), reported: row.reported.toNumber(),
+    remaining: row.issued.minus(row.reported).toNumber(),
+  }))
 }
 
 export function validateCheckout(ledger: Ledger, current: Consumption, asOf: JalaliDate) {
