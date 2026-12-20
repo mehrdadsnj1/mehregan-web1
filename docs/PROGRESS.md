@@ -34,7 +34,7 @@
 - [x] Step 3.5: Warehouse Dashboard (Screen 3) + Procurement Board (Screen 8)
 - [x] Step 3.6: Site Supervisor Daily Workspace & Warehouse Lock (Screen 2)
 - [x] Step 3.7: Approval Queue & Material Variance Audit (Screen 7)
-- [ ] Step 3.8: Virtual vs. Actual Contractor Billing (Screen 9)
+- [x] Step 3.8: Virtual vs. Actual Contractor Billing (Screen 9)
 - [ ] Step 3.9: Project Manager Executive Dashboard (Screen 1)
 
 ## Key Created Files & Architectural Notes
@@ -139,6 +139,16 @@
 - Enforced strict RBAC separation of duties (`executiveManager` Stage 2 field approval/return, `projectControlManager` Stage 3 final approval/return, `projectManager` variance decisions with read-only report oversight). Atomic `reviewTransaction()` applies Stage 3 final approval, updates live Gantt progress/completion (`appliedReportIds` idempotency without mutating the issued baseline), generates `billing.ts` virtual statements on completed contractor tasks, persists PM variance resolutions, and invalidates `dailyReports`, `gantt`, `operationalSchedule`, `reviews`, `variance`, `warehouse`, and `statements` queries.
 - Added 14 tests in `tests/approvalsVariance.test.ts`. Verification passed with `npx vue-tsc --noEmit`, `npx vitest run` (184 tests across 16 files), and `npm run build` (zero errors).
 - Chromium E2E verification on `http://localhost:5173/` across desktop (`1440×900`) and mobile (`390×844`) verified `/login` auth flow, Executive Manager inspection drawer + Persian return validation + return-to-site round-trip on `/daily` + Stage 2 approval, Project Manager separation of duties + `in_progress` vs. `completed` discrepancy resolution + reload persistence, Project Control Stage 3 final approval reflected at 100% in `/gantt`, mobile drawer/card layouts with zero overflow, and logout/re-login with zero console errors.
+
+### Step 3.8 — Virtual vs. actual contractor billing, material deductions and final reconciliation
+
+- Used only Stitch Screen 9 (`node_4938466489262336185`) as layout and visual reference. Added lazy `/statements` route in `src/router/index.ts`, `src/views/StatementsView.vue`, and `src/composables/useStatements.ts`.
+- Added modular sub-components under `src/components/statements/`: `{StatementToolbar,StatementKpis,ReconciliationTable,DeductionsPanel,AsBuiltDrawer,FinalizationBar,FinalizeModal}.vue` (all under 250 lines, strict RTL logical properties, Mehregan tokens, and tabular Persian numerals) and `faRial()` in `src/utils/persian.ts`.
+- Extended `src/types/statement.ts` (`StatementDeduction`, As-Built measurement metadata, finalization audit fields, optimistic `revision`) and `src/engines/billing.ts` (`lineVariance`, `selectedStatementAmount`, `statementStage`, `computeStatementMetrics` with exact signed `decimal.js` Net Payable and `isContractorDebtor` flag without silent clamping).
+- Extended `src/services/statements.ts` (`openStatements`, `recordAsBuilt`, `upsertStatementDeduction`, `finalizeStatements`) with atomic `reviewTransaction()` locking, single-use deduction locking to prevent double-deduction, unpriced Step 3.7 deduction warnings in `FinalizeModal.vue`, and immutable Step 3.7 `varianceDecisions` preservation. Added `src/services/statementExcel.ts` reusing lazy `ExcelJS` (`src/utils/excel.ts`) to export a 3-sheet RTL Persian `.xlsx` reconciliation report (`خلاصه صورت‌وضعیت`, `تطابق ردیف‌ها`, `کسورات مغایرت مصالح`).
+- Upgraded `src/services/{mockDb,seedData,seedAccess,backup,backupSchema,index}.ts` and `src/types/backup.ts` to `setupVersion: 7` with one-time `migrateStatementGrants()` adding `statements.read` to unchanged default `projectControlManager` and `systemAdmin` roles while preserving strict RBAC separation of duties (`technicalOffice` As-Built/deduction prep vs. `projectManager` deduction confirmation & final lock vs. read-only inspection/export) and backward-compatible selective backup/restore and `resetDemoData()`.
+- Added `tests/statements.test.ts` (6 tests) and updated `setupVersion: 7` expectations in `tests/{warehouseProcurement,approvalsVariance}.test.ts`. Verification passed with `npx vue-tsc --noEmit`, `npx vitest run` (190 tests across 17 files), and `npm run build` (zero errors).
+- Chromium E2E verification on `http://127.0.0.1:5173/` across desktop (`1440×900`) and mobile (`390×844`) verified `/reviews` → `/statements` hand-off (`کنترل پروژه` Stage 3 approval + read-only view, `مدیر پروژه` material-variance `deductFromStatement` + unpriced warning in `FinalizeModal`, `دفتر فنی` As-Built entry with live variance preview + deduction pricing, `مدیر پروژه` atomic finalization/lock + `.xlsx` export + reload persistence, and mobile stacked cards/drawer with zero console errors).
 
 ### Authentication, Login Screen & System Admin User Provisioning (`setupVersion: 6`)
 

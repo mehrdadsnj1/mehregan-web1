@@ -10,6 +10,7 @@ import {
   migrateDailyGrants,
   migrateGanttGrants,
   migrateReviewGrants,
+  migrateStatementGrants,
   migrateUsers,
   projectGrants,
 } from './seedAccess'
@@ -22,7 +23,7 @@ function fresh(): Database {
   migrateProjects(data)
   migrateWarehouse(data)
   migrateUsers(data.users)
-  return { ...data, snapshots: [], setupVersion: 6 }
+  return { ...data, snapshots: [], setupVersion: 7 }
 }
 function load(): Database {
   try {
@@ -63,9 +64,14 @@ function load(): Database {
           migrateUsers(data.users)
           data.setupVersion = 6
         }
+        if (data.setupVersion < 7) {
+          migrateStatementGrants(data.roles)
+          data.setupVersion = 7
+        }
         migrateUsers(data.users)
         data.varianceDecisions ??= []
         data.statements ??= []
+        data.statementDeductions ??= []
         data.rates ??= []
         data.roles = data.roles.map((r) =>
           normalizeRole({ ...r, landing: r.landing ?? (builtIn(r.id) ? home[r.id] : 'profile') }),
@@ -185,10 +191,11 @@ export async function save<
     | 'reports'
     | 'workOrders'
     | 'statements'
+    | 'statementDeductions'
     | 'varianceDecisions'
   >,
 >(domain: K, value: DemoData[K]) {
-  if (['statements', 'varianceDecisions'].includes(domain))
+  if (['statements', 'statementDeductions', 'varianceDecisions'].includes(domain))
     throw new Error('ثبت این سوابق فقط از مسیر تأیید مجاز است.')
   if (['reports', 'workOrders'].includes(domain)) throw new Error('ثبت گزارش فقط از کارتابل روزانه مجاز است.')
   if (['items', 'purchases', 'transactions'].includes(domain))

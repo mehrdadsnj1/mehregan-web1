@@ -66,7 +66,7 @@ export function projectGrants(id: string): Grant[] {
 }
 export const ganttEdits: Grant[] = ['gantt.create', 'gantt.update', 'gantt.delete']
 const grants: Record<RoleKey, Grant[]> = {
-  systemAdmin: ['settings.read', 'rbac.update', 'users.update', 'backup.restore'],
+  systemAdmin: ['settings.read', 'rbac.update', 'users.update', 'backup.restore', 'statements.read'],
   projectManager: [
     'dashboard.read',
     'reviews.read',
@@ -87,6 +87,7 @@ const grants: Record<RoleKey, Grant[]> = {
     ...ganttEdits,
     'dailyReports.approve',
     'warehouse.read',
+    'statements.read',
   ],
   executiveManager: ['reviews.read', 'dailyReports.approve', 'gantt.read', 'warehouse.read'],
   siteSupervisor: ['dailyReports.create', 'dailyReports.update', 'gantt.read'],
@@ -111,11 +112,30 @@ export function migrateDailyGrants(roles: Role[]) {
 }
 export function migrateGanttGrants(roles: Role[]) {
   const role = roles.find((r) => r.id === 'projectControlManager')
-  const old = defaultPermissions('projectControlManager').filter(
+  const currentWithoutGantt = defaultPermissions('projectControlManager').filter(
     (id) => !ganttEdits.some((edit) => id === edit),
   )
-  if (role && role.permissionIds.length === old.length && old.every((id) => role.permissionIds.includes(id)))
-    role.permissionIds.push(...ganttEdits)
+  const preV7WithoutGantt = currentWithoutGantt.filter((id) => id !== 'statements.read')
+  const matches = (target: string[]) =>
+    role && role.permissionIds.length === target.length && target.every((id) => role.permissionIds.includes(id))
+  if (matches(currentWithoutGantt) || matches(preV7WithoutGantt)) role!.permissionIds.push(...ganttEdits)
+}
+export function migrateStatementGrants(roles: Role[]) {
+  for (const roleId of ['projectControlManager', 'systemAdmin'] as const) {
+    const role = roles.find((r) => r.id === roleId)
+    const expected = normalizeRole({
+      id: roleId,
+      name: roleLabels[roleId],
+      landing: home[roleId],
+      permissionIds: defaultPermissions(roleId),
+    }).permissionIds.filter((id) => id !== 'statements.read')
+    if (
+      role &&
+      role.permissionIds.length === expected.length &&
+      expected.every((id) => role.permissionIds.includes(id))
+    )
+      role.permissionIds.push('statements.read')
+  }
 }
 export function seedAccess(projectId: string) {
   const keys = Object.keys(roleLabels) as RoleKey[]

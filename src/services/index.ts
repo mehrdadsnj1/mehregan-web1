@@ -31,6 +31,7 @@ type EditableDomain = Exclude<
   | 'reports'
   | 'workOrders'
   | 'statements'
+  | 'statementDeductions'
   | 'varianceDecisions'
 >
 export function useSaveDomain<K extends EditableDomain>(key: K) {

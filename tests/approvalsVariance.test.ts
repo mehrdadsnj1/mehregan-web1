@@ -319,7 +319,7 @@ describe('Version 5 persistence', () => {
     delete bad.data.varianceDecisions
     await expect(importSnapshot(admin, JSON.stringify(bad))).rejects.toThrow()
     await resetDemoData()
-    expect(inspect()).toMatchObject({ setupVersion: 6, varianceDecisions: [] })
+    expect(inspect()).toMatchObject({ setupVersion: 7, varianceDecisions: [] })
     const before = inspect()
     await restoreSnapshot(admin, backup, ['warehouse'])
     expect(inspect().varianceDecisions).toEqual([record])
@@ -367,7 +367,7 @@ describe('Version 5 persistence', () => {
       vi.resetModules()
       const db = await import('../src/services/mockDb')
       const services = await import('../src/services/approvals')
-      expect(db.inspect().setupVersion).toBe(6)
+      expect(db.inspect().setupVersion).toBe(7)
       expect(
         db
           .inspect()
@@ -382,7 +382,7 @@ describe('Version 5 persistence', () => {
       expect(loaded.inspect().statements).toHaveLength(2)
       expect(loaded.inspect().reports[1]?.review.status).toBe('approved')
       await loaded.resetDemoData()
-      expect(loaded.inspect()).toMatchObject({ setupVersion: 6, varianceDecisions: [] })
+      expect(loaded.inspect()).toMatchObject({ setupVersion: 7, varianceDecisions: [] })
       expect(loaded.inspect().roles.find((r) => r.id === pm.role)?.permissionIds).toContain('reviews.approve')
     },
   )

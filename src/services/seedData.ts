@@ -1,7 +1,7 @@
 import { generateVirtualStatements, compareStatementLine } from '../engines/billing'
 import type { DailyReport, ReportReview, DailyWorkOrder } from '../types/dailyReport'
 import type { WarehouseTransaction, PurchaseRequest, VarianceDecision } from '../types/warehouse'
-import type { ContractorStatement } from '../types/statement'
+import type { ContractorStatement, StatementDeduction } from '../types/statement'
 import type { RoleKey } from '../types/rbac'
 import { seedAccess } from './seedAccess'
 import { area, date, projectId, seedPlan } from './planning'
@@ -184,6 +184,7 @@ export function seedData() {
     workOrders,
     rates,
     statements,
+    statementDeductions: [] as StatementDeduction[],
     varianceDecisions: [] as VarianceDecision[],
   }
 }

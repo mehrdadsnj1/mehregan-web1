@@ -1,7 +1,13 @@
 import { Decimal } from 'decimal.js'
 import type { DailyReport, DailyTaskLog, ReportApprovals } from '../types/dailyReport'
 import type { Approval, RoleKey } from '../types/rbac'
-import type { ActualStatement, ContractorStatement, FinalStatement, StatementAmount } from '../types/statement'
+import type {
+  ActualStatement,
+  ContractorStatement,
+  FinalStatement,
+  StatementAmount,
+  StatementDeduction,
+} from '../types/statement'
 import type { Quantity } from '../types/wbs'
 
 export interface ContractRate {
@@ -17,7 +23,10 @@ type BillingReport = Pick<DailyReport, 'projectId' | 'id' | 'review'> & {
 }
 
 type VirtualLine = Extract<ContractorStatement, { status: 'virtual' }> & { unitPriceRial: number | null }
-type ActualInput = Pick<ActualStatement, 'asBuiltDrawingUrl' | 'approval' | 'volume'>
+type ActualInput = Pick<
+  ActualStatement,
+  'asBuiltDrawingUrl' | 'approval' | 'volume' | 'measuredDate' | 'sheetNumber' | 'remarks'
+>
 type Decision = { source: 'virtual' | 'actual' } | { source: 'manual'; volume: Quantity }
 
 function signedBy(approval: Approval<RoleKey>, role: RoleKey) {
@@ -137,5 +146,108 @@ export function reconcileStatement(entries: readonly ReviewLine[], approval: App
     projectId, contractorId, lines,
     volumes: Array.from(quantities, ([unit, value]) => ({ unit, value: value.toNumber() })),
     pricedSubtotalRial, unpricedCount, totalRial: unpricedCount ? null : pricedSubtotalRial,
+  }
+}
+
+export interface StatementVariance {
+  volume: Quantity
+  percent: number | null
+  amountRial: number | null
+}
+
+export type StatementStage = 'virtual' | 'actual' | 'discrepancy' | 'finalApproved'
+
+export function lineVariance(statement: ContractorStatement): StatementVariance | null {
+  if (statement.status === 'virtual') return null
+  const { virtual, actual } = statement
+  const diff = new Decimal(actual.volume.value).minus(virtual.volume.value)
+  return {
+    volume: { value: diff.toNumber(), unit: virtual.volume.unit },
+    percent: virtual.volume.value === 0 ? null : diff.times(100).div(virtual.volume.value).toNumber(),
+    amountRial:
+      actual.amountRial === null || virtual.amountRial === null
+        ? null
+        : safeRial(new Decimal(actual.amountRial).minus(virtual.amountRial)),
+  }
+}
+
+export function selectedStatementAmount(statement: ContractorStatement): StatementAmount {
+  if (statement.status === 'finalApproved') {
+    if (statement.final.source === 'manual') return statement.final.adjustment
+    return statement.final.source === 'actual' ? statement.actual : statement.virtual
+  }
+  return statement.status === 'actual' ? statement.actual : statement.virtual
+}
+
+export function statementStage(statement: ContractorStatement): StatementStage {
+  if (statement.status === 'finalApproved') return 'finalApproved'
+  if (statement.status === 'virtual') return 'virtual'
+  return new Decimal(statement.actual.volume.value).equals(statement.virtual.volume.value)
+    ? 'actual'
+    : 'discrepancy'
+}
+
+export interface StatementMetrics {
+  virtualTotalRial: number
+  actualTotalRial: number
+  grossPayableRial: number
+  deductionTotalRial: number
+  netPayableRial: number
+  isContractorDebtor: boolean
+  virtualCount: number
+  actualCount: number
+  discrepancyCount: number
+  finalizedCount: number
+}
+
+export function computeStatementMetrics(
+  statements: readonly ContractorStatement[],
+  deductions: readonly Pick<StatementDeduction, 'id' | 'amountRial'>[],
+): StatementMetrics {
+  let virtualSum = new Decimal(0)
+  let actualSum = new Decimal(0)
+  let grossSum = new Decimal(0)
+  let deductionSum = new Decimal(0)
+  let virtualCount = 0
+  let actualCount = 0
+  let discrepancyCount = 0
+  let finalizedCount = 0
+
+  for (const s of statements) {
+    if (s.virtual.amountRial !== null) virtualSum = virtualSum.plus(s.virtual.amountRial)
+    if (s.status !== 'virtual' && s.actual.amountRial !== null) {
+      actualSum = actualSum.plus(s.actual.amountRial)
+    }
+    const chosen = selectedStatementAmount(s)
+    if (chosen.amountRial !== null) grossSum = grossSum.plus(chosen.amountRial)
+    const stage = statementStage(s)
+    if (stage === 'virtual') virtualCount++
+    else if (stage === 'actual') actualCount++
+    else if (stage === 'discrepancy') discrepancyCount++
+    else finalizedCount++
+  }
+
+  const seenDeductions = new Set<string>()
+  for (const d of deductions) {
+    if (seenDeductions.has(d.id)) continue
+    seenDeductions.add(d.id)
+    if (!Number.isSafeInteger(d.amountRial) || d.amountRial < 0) {
+      throw new RangeError('Invalid deduction amount')
+    }
+    deductionSum = deductionSum.plus(d.amountRial)
+  }
+
+  const net = grossSum.minus(deductionSum)
+  return {
+    virtualTotalRial: safeRial(virtualSum),
+    actualTotalRial: safeRial(actualSum),
+    grossPayableRial: safeRial(grossSum),
+    deductionTotalRial: safeRial(deductionSum),
+    netPayableRial: safeRial(net),
+    isContractorDebtor: net.isNegative(),
+    virtualCount,
+    actualCount,
+    discrepancyCount,
+    finalizedCount,
   }
 }

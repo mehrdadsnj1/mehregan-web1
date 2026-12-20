@@ -28,3 +28,9 @@ const decimal = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 3 })
 export function faNumber(value: number) {
   return decimal.format(value)
 }
+const rialFormat = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 0 })
+export function faRial(value: number | null | undefined) {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '—'
+  const sign = value < 0 ? '−' : ''
+  return `${sign}${rialFormat.format(Math.abs(value))} ریال`
+}

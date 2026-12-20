@@ -129,6 +129,7 @@ const sent = referred.extend({ vendorName: text, proformaInvoiceUrl: text.option
 const amount = z.object({ volume: quantity, amountRial: num.nullable() })
 const statement = z.object({
   ...project,
+  revision: z.int().nonnegative().optional(),
   unitPriceRial: num.int().nonnegative().nullable().optional(),
   contractorId: text,
   taskId: text,
@@ -140,7 +141,13 @@ const statement = z.object({
     issuedAt: text,
   }),
 })
-const actual = amount.extend({ asBuiltDrawingUrl: text, approval })
+const actual = amount.extend({
+  asBuiltDrawingUrl: text,
+  approval,
+  measuredDate: warehouseDate.optional(),
+  sheetNumber: z.string().optional(),
+  remarks: z.string().optional(),
+})
 const permissions = [...permissionCatalog().map((p) => p.id), 'wbs.write']
 const membership = { userId: text, projectId: text }
 const tasks = z.array(
@@ -390,9 +397,32 @@ const shape = {
       statement.extend({
         status: z.literal('finalApproved'),
         actual,
-        final: z.object({ approval, source: z.enum(['actual', 'virtual', 'manual']) }),
+        final: z.object({
+          approval,
+          source: z.enum(['actual', 'virtual', 'manual']),
+          adjustment: amount.optional(),
+          finalizedAtJalali: warehouseDate.optional(),
+          deductionIds: strings.optional(),
+          deductionTotalRial: num.int().nonnegative().optional(),
+          netPayableRial: num.int().optional(),
+          remarks: z.string().optional(),
+        }),
       }),
     ]),
+  ),
+  statementDeductions: z.array(
+    z.object({
+      ...project,
+      varianceDecisionId: text,
+      contractorId: text,
+      taskId: text,
+      amountRial: num.int().nonnegative(),
+      confirmedBy: text,
+      confirmedRole: z.enum(['technicalOffice', 'projectManager']),
+      confirmedAt: z.iso.datetime({ offset: true }),
+      remarks: z.string().optional(),
+      lockedByStatementId: text.optional(),
+    }),
   ),
   contractors: z.array(z.object({ id: text, name: text, trade: text })),
   rates: z.array(
@@ -436,7 +466,7 @@ const shape = {
 }
 const envelope = z.strictObject({
   version: z.literal(1),
-  setupVersion: z.int().positive().max(6).optional(),
+  setupVersion: z.int().positive().max(7).optional(),
   id: text,
   createdBy: text,
   createdAt: z.iso.datetime(),
@@ -482,7 +512,11 @@ export function validateSnapshot(input: unknown): asserts input is Snapshot {
   }
   const keys = domains
     .flatMap((id) => [...slices[id].keys])
-    .filter((k) => k !== 'varianceDecisions' || (setupVersion ?? 0) >= 5 || data.varianceDecisions)
+    .filter(
+      (k) =>
+        (k !== 'varianceDecisions' || (setupVersion ?? 0) >= 5 || data.varianceDecisions) &&
+        (k !== 'statementDeductions' || (setupVersion ?? 0) >= 7 || data.statementDeductions),
+    )
   if (
     new Set(domains).size !== domains.length ||
     Object.keys(data).length !== keys.length ||

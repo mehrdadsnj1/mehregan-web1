@@ -9,7 +9,7 @@ import { inspect, transaction } from './mockDb'
 import { checkAccess, requireAdmin } from './access'
 import { normalizeRole, permissionCatalog } from './permissions'
 import { validateSnapshot } from './backupSchema'
-import { migrateReviewGrants, migrateUsers } from './seedAccess'
+import { migrateReviewGrants, migrateStatementGrants, migrateUsers } from './seedAccess'
 
 function pick(source: Partial<DemoData>, domains: Slice[]) {
   if (!domains.length || domains.some((id) => !Object.hasOwn(slices, id)))
@@ -66,12 +66,13 @@ export async function restoreSnapshot(actor: Actor, snapshot: Snapshot, domains:
     validateSnapshot(snapshot)
     // Rebuild solely from the allowlist. Never merge an uploaded object into the database.
     const legacy = (snapshot.setupVersion ?? 0) < 5
-    const selected = pick(
-      legacy && snapshot.domains.includes('warehouse')
-        ? { varianceDecisions: [], ...snapshot.data }
-        : snapshot.data,
-      domains,
-    )
+    const legacyStatements = (snapshot.setupVersion ?? 0) < 7
+    const source: Partial<DemoData> = {
+      ...(legacy && snapshot.domains.includes('warehouse') ? { varianceDecisions: [] } : {}),
+      ...(legacyStatements && snapshot.domains.includes('statements') ? { statementDeductions: [] } : {}),
+      ...snapshot.data,
+    }
+    const selected = pick(source, domains)
     Object.assign(db, JSON.parse(JSON.stringify(selected)))
     if (domains.includes('warehouse')) migrateWarehouse(db)
     if (domains.includes('warehouse') || domains.includes('reports')) {
@@ -86,6 +87,7 @@ export async function restoreSnapshot(actor: Actor, snapshot: Snapshot, domains:
     if (domains.includes('projects')) migrateProjects(db)
     if (domains.includes('users')) {
       if (legacy) migrateReviewGrants(db.roles)
+      if (legacyStatements) migrateStatementGrants(db.roles)
       migrateUsers(db.users)
       db.roles = db.roles.map(normalizeRole)
       db.permissions = permissionCatalog()

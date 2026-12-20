@@ -4,7 +4,7 @@ export const slices = {
   projects: { label: 'پروژه‌ها و گانت‌چارت', keys: ['projects', 'tasks', 'schedule', 'dependencies'] },
   reports: { label: 'گزارش‌های روزانه و تصاویر', keys: ['reports', 'workOrders'] },
   warehouse: { label: 'اسناد انبار، تدارکات و مغایرت‌ها', keys: ['items', 'transactions', 'purchases', 'varianceDecisions'] },
-  statements: { label: 'صورت‌وضعیت‌ها', keys: ['statements', 'contractors', 'rates'] },
+  statements: { label: 'صورت‌وضعیت‌ها', keys: ['statements', 'statementDeductions', 'contractors', 'rates'] },
   users: {
     label: 'کاربران و سطوح دسترسی',
     keys: ['users', 'roles', 'members', 'presence', 'permissions', 'disabledModules'],

@@ -1,4 +1,5 @@
 import type { ReportApprovals } from './dailyReport'
+import type { JalaliDate } from './project'
 import type { Approval } from './rbac'
 import type { Quantity } from './wbs'
 
@@ -25,17 +26,40 @@ export interface VirtualStatement extends StatementAmount {
 export interface ActualStatement extends StatementAmount {
   asBuiltDrawingUrl: string
   approval: Approval<'technicalOffice'>
+  measuredDate?: JalaliDate
+  sheetNumber?: string
+  remarks?: string
 }
 
 export type FinalStatement = {
   approval: Approval<'projectManager'>
+  finalizedAtJalali?: JalaliDate
+  deductionIds?: string[]
+  deductionTotalRial?: number
+  netPayableRial?: number
+  remarks?: string
 } & (
   | { source: 'virtual' | 'actual' }
   | { source: 'manual'; adjustment: StatementAmount }
 )
 
+export interface StatementDeduction {
+  id: string
+  projectId: string
+  varianceDecisionId: string
+  contractorId: string
+  taskId: string
+  amountRial: number
+  confirmedBy: string
+  confirmedRole: 'technicalOffice' | 'projectManager'
+  confirmedAt: string
+  remarks?: string
+  lockedByStatementId?: string
+}
+
 export type ContractorStatement = {
   id: string
+  revision?: number
   unitPriceRial?: number | null
   projectId: string
   contractorId: string

@@ -17,6 +17,7 @@ const views: Record<string, () => Promise<{ default: Component }>> = {
   reviews: () => import('../views/ApprovalsVarianceView.vue'),
   warehouse: () => import('../views/WarehouseView.vue'),
   purchases: () => import('../views/ProcurementView.vue'),
+  statements: () => import('../views/StatementsView.vue'),
 }
 
 export function createAppRouter(history: RouterHistory, pinia: Pinia, cache: QueryClient) {
