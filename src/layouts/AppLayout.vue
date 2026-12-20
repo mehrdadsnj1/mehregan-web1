@@ -42,8 +42,10 @@ const DevRoleSwitcher = import.meta.env.DEV
       <main class="p-4 lg:p-6"><slot /></main>
     </div>
     <component :is="DevRoleSwitcher" v-if="DevRoleSwitcher" />
-    <div role="status" class="fixed start-1/2 top-20 z-50 translate-x-1/2">
-      <span v-if="ui.toast" class="rounded-lg bg-ink px-4 py-2 text-white">{{ ui.toast }}</span>
+    <div role="status" class="pointer-events-none fixed start-4 end-4 top-20 z-50 flex justify-center">
+      <span v-if="ui.toast" class="max-w-lg rounded-lg bg-ink px-4 py-2 text-center text-white">{{
+        ui.toast
+      }}</span>
     </div>
   </div>
 </template>

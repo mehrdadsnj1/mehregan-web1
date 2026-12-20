@@ -6,13 +6,13 @@ import { useWarehouseAlerts } from '../../services'
 import { fa } from '../../utils/persian'
 import BaseModal from '../ui/BaseModal.vue'
 const auth = useAuth()
-const { data } = useWarehouseAlerts()
+const { data } = useWarehouseAlerts(() => auth.actor)
 const open = ref(false)
 const alerts = computed(() => {
   const role = auth.role
   if (!data.value || (role !== 'projectManager' && role !== 'warehouseKeeper')) return []
   if (!auth.can(role === 'projectManager' ? 'wbs.read' : 'warehouse.read')) return []
-  return data.value[role].filter((a) => a.projectId === auth.actor.projectId)
+  return data.value
 })
 </script>
 <template>

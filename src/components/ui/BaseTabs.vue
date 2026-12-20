@@ -1,9 +1,10 @@
 <script setup lang="ts">
+defineOptions({ inheritAttrs: false })
 defineProps<{ tabs: { value: string; label: string }[] }>()
 const active = defineModel<string>()
 </script>
 <template>
-  <div class="flex gap-4 overflow-auto border-b">
+  <div v-bind="$attrs" class="flex gap-4 overflow-auto border-b">
     <button
       v-for="t in tabs"
       :key="t.value"

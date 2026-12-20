@@ -1,3 +1,4 @@
+import { migrateWarehouse } from '../engines/procurementRules'
 import { migrateWbs } from '../engines/wbsRules'
 import { migrateProjects } from '../engines/projectWizard'
 import { slices, type Slice, type Snapshot } from '../types/backup'
@@ -63,6 +64,7 @@ export async function restoreSnapshot(actor: Actor, snapshot: Snapshot, domains:
     // Rebuild solely from the allowlist. Never merge an uploaded object into the database.
     const selected = pick(snapshot.data, domains)
     Object.assign(db, JSON.parse(JSON.stringify(selected)))
+    if (domains.includes('warehouse')) migrateWarehouse(db)
     if (domains.includes('wbs')) migrateWbs(db.wbs)
     if (domains.includes('projects')) migrateProjects(db)
     if (domains.includes('users')) {

@@ -1,3 +1,4 @@
+import { projectInventory } from './planning'
 import { anchor, newProject, prepareLayout, type SetupProject } from '../engines/projectWizard'
 import { syncCrews } from '../engines/boq'
 import { searchKey } from '../utils/persian'
@@ -68,6 +69,7 @@ export async function publishProject(actor: Actor, input: SetupProject, create: 
     const plan = buildSchedule(project, current.context)
     if (create) {
       db.projects.push(project)
+      db.items.push(...projectInventory(project.id))
       db.members.push({ projectId: project.id, userId: actor.userId, roleIds: [actor.role] })
     } else db.projects[index] = project
     replaceSchedule(db, project.id, plan)

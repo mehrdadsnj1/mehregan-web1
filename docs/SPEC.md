@@ -20,7 +20,7 @@
 
   * **Primary Brand Color:** `#48684D` (English Ivy Green) — دکمه‌های اصلی، وضعیت فعال منو، نوارهای پیشرفت
 
-  * **Accent Color:** `#B89658` (Fall Leaf Gold) — هایلایت‌ها، برچسب‌های تأکیدی، اقدامات ثانویه مهم
+  * *>*Accent Color:** `#B89658` (Fall Leaf Gold) — هایلایت‌ها، برچسب‌های تأکیدی، اقدامات ثانویه مهم
 
   * **Primary Text:** `#1E2D20` (Deep Forest Charcoal)
 

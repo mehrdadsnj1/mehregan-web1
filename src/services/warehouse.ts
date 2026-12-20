@@ -3,17 +3,25 @@ import {
   lowStockAlerts,
   prerequisiteAlerts,
   validateCheckout,
+  stockAfter,
+  shortageAmount,
+  suggestedReorder,
 } from '../engines/warehouseRules'
 import type { DailyTaskLog } from '../types/dailyReport'
 import type { JalaliDate } from '../types/project'
 import { resourceForVolume } from '../engines/scheduler'
-import { read } from './mockDb'
+import { inspect, transaction, type Database } from './mockDb'
+import type { Actor } from '../types/rbac'
+import type { PurchaseRequest, WarehouseTransaction } from '../types/warehouse'
+import type { MaterialAmount } from '../types/wbs'
+import { requireStage, serial, stageOf } from '../engines/procurementRules'
+import { canSupply, getItem, getRequest, getTask, requireSupply, supplyChoices } from './supply'
 import { operationalSchedule } from './schedule'
 
-export async function warehouseAlerts() {
-  const [items, wbs, today] = await Promise.all([read('items'), read('wbs'), read('today')])
-  const issued = operationalSchedule()
-  const tasks = issued.map((row) => row.task)
+export function warehouseAlerts(db = inspect()) {
+  const { items, wbs, today } = db
+  const issued = operationalSchedule(db)
+  const tasks = new Map(issued.map(({ task }) => [task.id, task]))
   const planned = issued.flatMap(({ task, timing }) => {
     const activity = wbs.find((w) => w.id === task.wbsItemId)
     if (activity?.kind !== 'activity' || task.progressPercent === 100) return []
@@ -28,7 +36,7 @@ export async function warehouseAlerts() {
   })
   const alerts = prerequisiteAlerts(planned, today)
     .map((rule) => {
-      const task = tasks.find((t) => t.id === rule.taskId)!
+      const task = tasks.get(rule.taskId)!
       const resource =
         rule.kind === 'labor'
           ? rule.trade
@@ -36,13 +44,26 @@ export async function warehouseAlerts() {
       return { ...rule, resource, activity: task.name, unitId: task.location.unitId }
     })
     .sort((a, b) => a.daysUntilStart - b.daysUntilStart)
-  const shortages = alerts.filter(
-    (rule) =>
-      rule.kind === 'material' &&
-      items.some(
-        (i) => i.projectId === rule.projectId && i.id === rule.itemId && i.onHand < rule.quantity.value,
-      ),
-  )
+  const shortages = alerts.flatMap((rule) => {
+    if (rule.kind !== 'material' && rule.kind !== 'tool') return []
+    const item = items.find((i) => i.projectId === rule.projectId && i.id === rule.itemId)
+    if (!item) return []
+    const issues = db.transactions.filter(
+      (t) =>
+        t.projectId === item.projectId &&
+        t.type === 'OUT' &&
+        t.taskId === rule.taskId &&
+        t.unitId === rule.unitId &&
+        (!t.floorId || t.floorId === tasks.get(rule.taskId)?.location.floorId) &&
+        t.itemId === item.id,
+    )
+    const missing = shortageAmount(
+      item,
+      rule.quantity.value,
+      issues.map((t) => t.quantity.value),
+    )
+    return missing > 0 ? [{ ...rule, missing }] : []
+  })
   return {
     shortages,
     stock: lowStockAlerts(items),
@@ -50,13 +71,19 @@ export async function warehouseAlerts() {
     warehouseKeeper: alerts.filter((rule) => rule.notify === 'warehouseKeeper'),
   }
 }
-async function ledger(taskId: string) {
-  const [tasks, transactions, reports] = await Promise.all([
-    read('tasks'),
-    read('transactions'),
-    read('reports'),
-  ])
-  const task = tasks.find((t) => t.id === taskId)
+export function resourceReminders(actor: Actor) {
+  const { role, projectId } = actor
+  if (role !== 'projectManager' && role !== 'warehouseKeeper') return []
+  const db = inspect()
+  if (!canSupply(db, actor, role === 'projectManager' ? 'wbs.read' : 'warehouse.read')) return []
+  return warehouseAlerts(db)[role].filter((r) => r.projectId === projectId)
+}
+
+function ledger(taskId: string) {
+  const db = inspect()
+  const { transactions, reports } = db
+  const task =
+    operationalSchedule(db).find((r) => r.task.id === taskId)?.task ?? db.tasks.find((t) => t.id === taskId)
   if (!task) throw new Error('فعالیت یافت نشد')
   return { task, transactions, reports: reports.filter((r) => r.review.status !== 'draft') }
 }
@@ -64,8 +91,187 @@ export async function checkConsumption(
   log: Pick<DailyTaskLog, 'taskId' | 'location' | 'id' | 'materialsConsumed'>,
   date: JalaliDate,
 ) {
-  return validateCheckout(await ledger(log.taskId), log, date)
+  return validateCheckout(ledger(log.taskId), log, date)
 }
 export async function reviewVariance(taskId: string, options: Parameters<typeof auditMaterialVariance>[1]) {
-  return auditMaterialVariance(await ledger(taskId), options)
+  return auditMaterialVariance(ledger(taskId), options)
+}
+
+export function openWarehouse(actor: Actor) {
+  const db = inspect()
+  requireSupply(db, actor, 'warehouse.read')
+  const choices = supplyChoices(db, actor)
+  const { projectId } = actor
+  const items = db.items.filter((i) => i.projectId === projectId)
+  const alerts = warehouseAlerts(db)
+  const visible = canSupply(db, actor, 'procurement.read')
+  const purchases = visible
+    ? db.purchases.filter((p) => p.projectId === projectId && p.status !== 'received').reverse()
+    : []
+  function active(itemId: string, taskId?: string) {
+    return purchases
+      .filter(
+        (p) => p.items.some((i) => i.itemId === itemId) && (!taskId || !p.taskId || p.taskId === taskId),
+      )
+      .map((p) => ({ code: p.code!, status: stageOf(p).short }))
+  }
+  const shortages = alerts.shortages
+    .filter((r) => r.projectId === projectId)
+    .map((r) => ({
+      source: 'schedule' as const,
+      itemId: r.itemId,
+      taskId: r.taskId,
+      neededBy: r.neededBy,
+      days: r.daysUntilStart,
+      missing: r.missing,
+      required: r.quantity.value,
+      location: choices.tasks.find((t) => t.value === r.taskId)?.label,
+      item: getItem(db, actor, r.itemId),
+      active: active(r.itemId, r.taskId),
+    }))
+  const stock = alerts.stock
+    .filter((r) => r.projectId === projectId)
+    .map((r) => {
+      const item = getItem(db, actor, r.itemId)
+      return {
+        source: 'stock' as const,
+        itemId: item.id,
+        taskId: '',
+        neededBy: db.today,
+        missing: suggestedReorder(item),
+        item,
+        active: active(item.id),
+      }
+    })
+  const movements = db.transactions
+    .filter((t) => t.projectId === projectId)
+    .reverse()
+    .map((t) => {
+      const task = t.type === 'OUT' && choices.tasks.find((a) => a.value === t.taskId)
+      const target =
+        t.type === 'IN'
+          ? t.purchaseRequestId
+            ? db.purchases.find((p) => p.id === t.purchaseRequestId && p.projectId === projectId)?.code
+            : 'ورود مستقل'
+          : task
+            ? task.label
+            : t.unitId
+      return {
+        ...t,
+        target: target ?? '—',
+        item: items.find((i) => i.id === t.itemId)?.name ?? t.itemId,
+        operator: db.users.find((u) => u.id === t.warehouseKeeperId)?.fullName ?? t.warehouseKeeperId,
+      }
+    })
+  const sent = purchases
+    .filter((p) => p.status === 'sent')
+    .map((p) => ({
+      value: p.id,
+      label:
+        p.code +
+        ' · ' +
+        p.items.map((i) => items.find((row) => row.id === i.itemId)?.name ?? i.itemId).join('، '),
+      vendor: p.vendorName,
+      lines: p.items.map((i) => ({ ...i, name: items.find((row) => row.id === i.itemId)?.name ?? i.itemId })),
+    }))
+  return {
+    choices,
+    items,
+    shortages,
+    stock,
+    movements,
+    sent,
+    openCount: visible ? purchases.length : null,
+    todayCount: movements.filter((t) => t.date === db.today).length,
+  }
+}
+export type WarehouseData = ReturnType<typeof openWarehouse>
+export type StockAlert = WarehouseData['shortages' | 'stock'][number]
+
+interface MovementInput {
+  itemId: string
+  quantity: number
+  notes?: string
+}
+interface CheckoutInput extends MovementInput {
+  floorId: string
+  unitId: string
+  taskId: string
+  recipient: string
+}
+
+function record(
+  db: Database,
+  actor: Actor,
+  amount: MaterialAmount,
+  details:
+    | ({ type: 'OUT' } & Pick<CheckoutInput, 'floorId' | 'taskId' | 'unitId' | 'recipient'>)
+    | { type: 'IN'; purchaseRequestId?: string },
+  notes?: string,
+) {
+  const item = getItem(db, actor, amount.itemId)
+  item.onHand = stockAfter(item, amount, details.type)
+  const row: WarehouseTransaction = {
+    itemId: amount.itemId,
+    quantity: { ...amount.quantity },
+    ...details,
+    id: crypto.randomUUID(),
+    projectId: actor.projectId,
+    date: db.today,
+    documentNumber: serial(details.type, db.transactions.length + 1),
+    warehouseKeeperId: actor.userId,
+    ...(notes?.trim() && { notes: notes.trim() }),
+  }
+  db.transactions.push(row)
+  return row
+}
+function line(db: Database, actor: Actor, input: MovementInput) {
+  const item = getItem(db, actor, input.itemId)
+  return { itemId: item.id, quantity: { value: input.quantity, unit: item.unit } }
+}
+export function checkOut(actor: Actor, input: CheckoutInput) {
+  return transaction((db) => {
+    requireSupply(db, actor, 'warehouse.update')
+    const { floorId, unitId, taskId } = input
+    const task = getTask(db, actor, taskId)
+    if (task.location.floorId !== floorId || task.location.unitId !== unitId)
+      throw new Error('طبقه و واحد با فعالیت انتخاب‌شده مطابقت ندارند.')
+    const recipient = input.recipient.trim()
+    if (!recipient) throw new Error('نام تحویل‌گیرنده را وارد کنید.')
+    return record(
+      db,
+      actor,
+      line(db, actor, input),
+      { type: 'OUT', floorId, unitId, taskId, recipient },
+      input.notes,
+    )
+  })
+}
+export function checkIn(actor: Actor, input: MovementInput) {
+  return transaction((db) => {
+    requireSupply(db, actor, 'warehouse.update')
+    return record(db, actor, line(db, actor, input), { type: 'IN' }, input.notes)
+  })
+}
+export function receivePurchase(actor: Actor, id: string, notes = '') {
+  return transaction((db) => {
+    requireSupply(db, actor, 'warehouse.update')
+    requireSupply(db, actor, 'procurement.read')
+    const request = getRequest(db, actor, id)
+    if (request.status === 'received') return request.receiptTransactionIds
+    requireStage(request, 'sent')
+    if (
+      db.transactions.some(
+        (t) => t.projectId === actor.projectId && t.type === 'IN' && t.purchaseRequestId === id,
+      )
+    )
+      throw new Error('برای این درخواست قبلاً سند ورود ثبت شده است.')
+    const receipt = (amount: MaterialAmount) =>
+      record(db, actor, amount, { type: 'IN', purchaseRequestId: id }, notes).id
+    const [first, ...rest] = request.items
+    const receiptTransactionIds: [string, ...string[]] = [receipt(first), ...rest.map(receipt)]
+    const received: PurchaseRequest = { ...request, status: 'received', receiptTransactionIds }
+    db.purchases[db.purchases.indexOf(request)] = received
+    return receiptTransactionIds
+  })
 }

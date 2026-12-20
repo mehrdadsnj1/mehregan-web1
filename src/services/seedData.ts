@@ -15,6 +15,9 @@ const sign = <R extends RoleKey>(role: R, day: number, hour: number) => ({
 function purchases(): PurchaseRequest[] {
   const request = (id: string, itemId: string, value: number, unit: string) => ({
     id,
+    source: id === 'p1' ? ('stock' as const) : ('manual' as const),
+    priority: id === 'p1' ? ('urgent' as const) : ('normal' as const),
+    requiredBy: date(id === 'p1' ? 0 : 7),
     projectId,
     requestedBy: 'warehouseKeeper',
     requestedAt: time(10, 10),
@@ -24,6 +27,8 @@ function purchases(): PurchaseRequest[] {
   const order = {
     ...referral,
     vendorName: 'مصالح البرز',
+    unitPriceRial: 240000,
+    expectedDelivery: date(2),
     proformaInvoiceUrl: '/demo/invoice/37',
     sentAt: time(10, 14),
   }

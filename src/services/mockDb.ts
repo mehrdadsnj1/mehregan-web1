@@ -1,3 +1,5 @@
+import { projectInventory } from './planning'
+import { migrateWarehouse } from '../engines/procurementRules'
 import { seedData, type DemoData } from './seedData'
 import { migrateWbs } from '../engines/wbsRules'
 import { home } from '../types/rbac'
@@ -11,7 +13,8 @@ export type Database = DemoData & { snapshots: Snapshot[]; setupVersion: number 
 function fresh(): Database {
   const data = seedData()
   migrateProjects(data)
-  return { ...data, snapshots: [], setupVersion: 2 }
+  migrateWarehouse(data)
+  return { ...data, snapshots: [], setupVersion: 3 }
 }
 function load(): Database {
   try {
@@ -26,11 +29,22 @@ function load(): Database {
           migrateGanttGrants(data.roles)
           data.setupVersion = 2
         }
+        data.items ??= []
+        data.transactions ??= []
+        data.purchases ??= []
+        if (data.setupVersion < 3) {
+          for (const project of data.projects) {
+            if (!data.items.some((item) => item.projectId === project.id))
+              data.items.push(...projectInventory(project.id))
+          }
+          data.setupVersion = 3
+        }
         data.roles = data.roles.map((r) =>
           normalizeRole({ ...r, landing: r.landing ?? (builtIn(r.id) ? home[r.id] : 'profile') }),
         )
         if (data.wbs) migrateWbs(data.wbs)
         migrateProjects(data)
+        migrateWarehouse(data)
         data.permissions = permissionCatalog()
         data.disabledModules ??= []
         data.snapshots = (data.snapshots ?? []).slice(0, 5)
@@ -128,8 +142,13 @@ export async function save<
     | 'tasks'
     | 'schedule'
     | 'dependencies'
+    | 'items'
+    | 'purchases'
+    | 'transactions'
   >,
 >(domain: K, value: DemoData[K]) {
+  if (['items', 'purchases', 'transactions'].includes(domain))
+    throw new Error('عملیات انبار و خرید باید از مسیر ثبت سند انجام شود.')
   return transaction((draft) => {
     draft[domain] = JSON.parse(JSON.stringify(value))
     return draft[domain]

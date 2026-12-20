@@ -1,3 +1,5 @@
+import type { Actor } from '../types/rbac'
+import { computed } from 'vue'
 import { useQuery, useQueryClient, useMutation, type QueryClient } from '@tanstack/vue-query'
 import type { DemoData } from './seedData'
 import { read, save, subscribe } from './mockDb'
@@ -23,6 +25,9 @@ type EditableDomain = Exclude<
   | 'tasks'
   | 'schedule'
   | 'dependencies'
+  | 'items'
+  | 'purchases'
+  | 'transactions'
 >
 export function useSaveDomain<K extends EditableDomain>(key: K) {
   const cache = useQueryClient()
@@ -37,9 +42,12 @@ import { operationalSchedule } from './schedule'
 export function useOperationalSchedule() {
   return useQuery({ queryKey: ['mehregan', 'operationalSchedule'], queryFn: () => operationalSchedule() })
 }
-import { warehouseAlerts } from './warehouse'
-export function useWarehouseAlerts() {
-  return useQuery({ queryKey: ['mehregan', 'warehouseAlerts'], queryFn: warehouseAlerts })
+import { resourceReminders } from './warehouse'
+export function useWarehouseAlerts(actor: () => Actor) {
+  return useQuery({
+    queryKey: computed(() => ['mehregan', 'warehouseAlerts', actor()]),
+    queryFn: () => resourceReminders(actor()),
+  })
 }
 
 export function connectCache(cache: QueryClient) {
@@ -63,6 +71,9 @@ export function connectCache(cache: QueryClient) {
       void cache.invalidateQueries({ queryKey: ['mehregan', 'gantt'] })
       void cache.invalidateQueries({ queryKey: ['mehregan', 'operationalSchedule'] })
     }
-    if (keys.length) void cache.invalidateQueries({ queryKey: ['mehregan', 'warehouseAlerts'] })
+    if (keys.some((key) => key !== 'presence')) {
+      for (const key of ['warehouseAlerts', 'warehouse', 'procurement'])
+        void cache.invalidateQueries({ queryKey: ['mehregan', key] })
+    }
   })
 }

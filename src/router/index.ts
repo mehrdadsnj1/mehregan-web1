@@ -1,3 +1,4 @@
+import type { Component } from 'vue'
 import { createRouter, type RouterHistory } from 'vue-router'
 import type { Pinia } from 'pinia'
 import type { QueryClient } from '@tanstack/vue-query'
@@ -5,6 +6,17 @@ import { domainQuery } from '../services'
 import { useAuth } from '../stores/auth'
 import { pages } from './pages'
 import App from '../App.vue'
+
+const views: Record<string, () => Promise<{ default: Component }>> = {
+  settings: () => import('../views/SettingsView.vue'),
+  gantt: () => import('../views/GanttView.vue'),
+  project: () => import('../views/ProjectWizardView.vue'),
+  wbs: () => import('../views/MasterWbsView.vue'),
+  profile: () => import('../views/ProfileView.vue'),
+  warehouse: () => import('../views/WarehouseView.vue'),
+  purchases: () => import('../views/ProcurementView.vue'),
+}
+
 export function createAppRouter(history: RouterHistory, pinia: Pinia, cache: QueryClient) {
   const router = createRouter({
     history,
@@ -16,18 +28,7 @@ export function createAppRouter(history: RouterHistory, pinia: Pinia, cache: Que
           path,
           name: path,
           meta: { title },
-          component:
-            path === 'settings'
-              ? () => import('../views/SettingsView.vue')
-              : path === 'gantt'
-                ? () => import('../views/GanttView.vue')
-                : path === 'project'
-                  ? () => import('../views/ProjectWizardView.vue')
-                  : path === 'wbs'
-                    ? () => import('../views/MasterWbsView.vue')
-                    : path === 'profile'
-                      ? () => import('../views/ProfileView.vue')
-                      : () => import('../layouts/Placeholder.vue'),
+          component: views[path] ?? (() => import('../layouts/Placeholder.vue')),
         })),
       },
       { path: '/:pathMatch(.*)*', redirect: '/' },

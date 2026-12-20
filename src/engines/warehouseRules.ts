@@ -50,7 +50,7 @@ function balances({ task, transactions, reports }: Ledger, to: JalaliDate, from?
   const transactionIds = new Set<string>()
   for (const tx of transactions) {
     if (tx.type !== 'OUT' || tx.projectId !== task.projectId || tx.taskId !== task.id ||
-        tx.unitId !== task.location.unitId || !included(tx.date)) continue
+        tx.unitId !== task.location.unitId || (tx.floorId && tx.floorId !== task.location.floorId) || !included(tx.date)) continue
     if (transactionIds.has(tx.id)) throw new Error('Duplicate checkout: ' + tx.id)
     transactionIds.add(tx.id)
     add(tx, 'issued')
@@ -137,4 +137,23 @@ export function auditMaterialVariance(ledger: Ledger, options: AuditOptions) {
       requiresPmDecision: classification === 'discrepancy',
     }
   })
+}
+
+export function stockAfter(item: InventoryItem, amount: MaterialAmount, direction: 'IN' | 'OUT') {
+  const { value, unit } = amount.quantity
+  if (item.id !== amount.itemId || unit !== item.unit || !Number.isFinite(value) || value <= 0)
+    throw new Error('مقدار مثبت و واحد متناسب با کالا لازم است.')
+  const result = new Decimal(item.onHand).plus(direction === 'IN' ? value : -value)
+  if (result.isNegative()) throw new Error('مقدار خروج بیشتر از موجودی انبار است.')
+  if (!Number.isFinite(result.toNumber())) throw new Error('مقدار خارج از محدوده مجاز است.')
+  return result.toNumber()
+}
+
+export function shortageAmount(item: InventoryItem, required: number, issued: number[]) {
+  const remaining = issued.reduce((value, qty) => value.minus(qty), new Decimal(required))
+  return Decimal.max(0, remaining.minus(item.onHand)).toNumber()
+}
+
+export function suggestedReorder(item: InventoryItem) {
+  return Decimal.max(1, new Decimal(item.reorderThreshold).minus(item.onHand)).toNumber()
 }

@@ -18,7 +18,7 @@ const trades = [
   ['ceiling', 'کناف‌کاری', 'نصاب کناف', 30, 'panel', 'پنل گچی', 'برگ', 0.5, 84, 7, 'سقف نو'],
   ['tile', 'سرامیک‌کاری', 'کاشی‌کار', 16, 'ceramic', 'سرامیک پرسلان', 'مترمربع', 1.07, 6, 15, 'طرح ماندگار'],
 ] as const
-export function seedPlan() {
+export function projectInventory(projectId: string, demo = false) {
   const items: InventoryItem[] = trades.map(([, , , , id, name, unit, , onHand, leadTimeDays]) => ({
     id,
     name,
@@ -51,6 +51,10 @@ export function seedPlan() {
       kind: 'tool',
     },
   )
+  return demo ? items : items.map((item) => ({ ...item, onHand: 0 }))
+}
+export function seedPlan() {
+  const items = projectInventory(projectId, true)
   const links: MasterWbsDependency[] = []
   const wbs: MasterWbsItem[] = (['سفت‌کاری', 'نازک‌کاری'] as const).map((name, i) => ({
     id: 'group' + i,

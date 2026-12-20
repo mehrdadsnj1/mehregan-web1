@@ -18,30 +18,62 @@ export type WarehouseTransaction = MaterialAmount & {
   projectId: string
   date: JalaliDate
   warehouseKeeperId: string
+  documentNumber?: string
+  notes?: string
 } & (
-  | { type: 'IN'; purchaseRequestId?: string }
-  | { type: 'OUT'; unitId: string; taskId: string }
-)
+    | { type: 'IN'; purchaseRequestId?: string }
+    | { type: 'OUT'; unitId: string; taskId: string; floorId?: string; recipient?: string }
+  )
 
 export type WarehouseAlert = { projectId: string; itemId: string } & (
   | { kind: 'prerequisite'; taskId: string; neededBy: JalaliDate; leadTimeDays: number }
   | { kind: 'lowStock' | 'outOfStock'; reorderRequested: boolean | null }
 )
 
+export type PurchaseSource = 'schedule' | 'stock' | 'manual'
+export type Priority = 'normal' | 'urgent'
+
+export interface PurchaseDraft {
+  itemId: string
+  quantity: number
+  source: PurchaseSource
+  priority: Priority
+  requiredBy: string
+  taskId: string
+  notes: string
+}
+
+export interface CommercialDetails {
+  vendorName: string
+  invoiceRef: string
+  unitPriceRial: number
+  expectedDelivery: string
+  notes: string
+}
+
 interface ProcurementReferral {
+  vendorName?: string
+  invoiceRef?: string
+  unitPriceRial?: number
+  expectedDelivery?: JalaliDate
   approval: Approval<'projectManager'>
   procurementUserId: string
 }
 
-interface PurchaseOrder extends ProcurementReferral {
+type PurchaseOrder = ProcurementReferral & {
   vendorName: string
-  proformaInvoiceUrl: string
   sentAt: string
-}
+} & ({ invoiceRef: string } | { proformaInvoiceUrl: string })
 
 export type PurchaseRequest = {
   id: string
   projectId: string
+  code?: string
+  source?: PurchaseSource
+  priority?: Priority
+  requiredBy?: JalaliDate
+  taskId?: string
+  notes?: string
   requestedBy: string
   requestedAt: string
   items: [MaterialAmount, ...MaterialAmount[]]

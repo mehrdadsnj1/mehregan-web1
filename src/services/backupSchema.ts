@@ -1,3 +1,4 @@
+import { isValidJalaaliDate } from 'jalaali-js'
 import { z } from 'zod'
 import { disciplines, spaceTypes } from '../types/wbs'
 import { allSlices, slices, type Snapshot } from '../types/backup'
@@ -78,15 +79,38 @@ const log = z.object({
   status: z.enum(['started', 'inProgress', 'completed']),
   materialsConsumed: z.array(material),
 })
-const transaction = material.extend({ ...project, date: jalali, warehouseKeeperId: text })
+const warehouseDate = jalali.refine((value) =>
+  isValidJalaaliDate(...(value.split('/').map(Number) as [number, number, number])),
+)
+const stockLine = material.extend({ quantity: quantity.extend({ value: num.positive() }) })
+const transaction = stockLine.extend({
+  ...project,
+  date: warehouseDate,
+  warehouseKeeperId: text,
+  documentNumber: text.optional(),
+  notes: z.string().optional(),
+})
 const request = z.object({
   ...project,
   requestedBy: text,
   requestedAt: text,
-  items: z.array(material).nonempty(),
+  items: z.array(stockLine).nonempty(),
+  code: text.optional(),
+  priority: z.enum(['normal', 'urgent']).optional(),
+  source: z.enum(['manual', 'stock', 'schedule']).optional(),
+  taskId: text.optional(),
+  requiredBy: warehouseDate.optional(),
+  notes: z.string().optional(),
 })
-const referred = request.extend({ approval, procurementUserId: text })
-const sent = referred.extend({ vendorName: text, proformaInvoiceUrl: text, sentAt: text })
+const referred = request.extend({
+  approval: approval.extend({ role: z.literal('projectManager') }),
+  procurementUserId: text,
+  vendorName: z.string().optional(),
+  invoiceRef: z.string().optional(),
+  unitPriceRial: num.int().nonnegative().optional(),
+  expectedDelivery: warehouseDate.optional(),
+})
+const sent = referred.extend({ vendorName: text, proformaInvoiceUrl: text.optional(), sentAt: text })
 const amount = z.object({ volume: quantity, amountRial: num.nullable() })
 const statement = z.object({
   ...project,
@@ -271,8 +295,14 @@ const shape = {
   ),
   transactions: z.array(
     z.discriminatedUnion('type', [
-      transaction.extend({ type: z.literal('IN') }),
-      transaction.extend({ type: z.literal('OUT'), unitId: text, taskId: text }),
+      transaction.extend({ type: z.literal('IN'), purchaseRequestId: text.optional() }),
+      transaction.extend({
+        type: z.literal('OUT'),
+        unitId: text,
+        taskId: text,
+        floorId: text.optional(),
+        recipient: text.optional(),
+      }),
     ]),
   ),
   purchases: z.array(
@@ -340,6 +370,39 @@ export function validateSnapshot(input: unknown): asserts input is Snapshot {
   const result = envelope.safeParse(input)
   if (!result.success) throw new Error('ساختار یا نسخه فایل پشتیبان معتبر نیست.')
   const { domains, data } = result.data
+  if (data.purchases && data.transactions) {
+    const documents = new Map(data.transactions.map((t) => [t.id, t]))
+    const requests = new Map(data.purchases.map((p) => [p.id, p]))
+    const invalid = 'ارتباط درخواست خرید و سند انبار معتبر نیست.'
+    if (documents.size !== data.transactions.length || requests.size !== data.purchases.length)
+      throw new Error(invalid)
+    for (const request of data.purchases) {
+      if (
+        (request.status === 'sent' || request.status === 'received') &&
+        !request.invoiceRef &&
+        !request.proformaInvoiceUrl
+      )
+        throw new Error(invalid)
+      if (request.status !== 'received') continue
+      const ids = request.receiptTransactionIds
+      if (new Set(ids).size !== ids.length || ids.length !== request.items.length) throw new Error(invalid)
+      for (const id of ids) {
+        const receipt = documents.get(id)
+        if (
+          receipt?.type !== 'IN' ||
+          receipt.projectId !== request.projectId ||
+          receipt.purchaseRequestId !== request.id
+        )
+          throw new Error(invalid)
+      }
+    }
+    for (const tx of data.transactions) {
+      if (tx.type !== 'IN' || !tx.purchaseRequestId) continue
+      const request = requests.get(tx.purchaseRequestId)
+      if (request?.status !== 'received' || !request.receiptTransactionIds.includes(tx.id))
+        throw new Error(invalid)
+    }
+  }
   const keys = domains.flatMap((id) => [...slices[id].keys])
   if (
     new Set(domains).size !== domains.length ||

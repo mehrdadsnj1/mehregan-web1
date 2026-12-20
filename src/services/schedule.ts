@@ -21,6 +21,7 @@ function operationalReferences(db: Database, tasks: ProjectTask[]) {
     ...db.workOrders.flatMap((w) => w.taskIds),
     ...db.rates.map((r) => r.taskId),
     ...db.statements.map((s) => s.taskId),
+    ...db.purchases.flatMap((p) => (p.taskId ? [p.taskId] : [])),
     ...db.transactions.flatMap((t) => (t.type === 'OUT' ? [t.taskId] : [])),
   ]
 }
