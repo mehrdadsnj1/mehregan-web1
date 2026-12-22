@@ -159,3 +159,9 @@
 - Updated `src/stores/auth.ts`, `src/router/index.ts`, `src/layouts/AppLayout.vue`, `src/layouts/components/{AppSidebar,DevRoleSwitcher}.vue` for permission-aware post-login redirects, forced first-login password change, reactive session reconciliation on reset/deactivation, Vue Query cache invalidation, and clean logout.
 - Added `tests/authProvisioning.test.ts` (7 tests) and updated `setupVersion` expectations in `tests/{warehouseProcurement,approvalsVariance}.test.ts`. Verification passed with `npx vue-tsc --noEmit`, `npx vitest run` (184 tests across 16 files), and `npm run build`.
 - Chromium E2E verification on `http://localhost:5173/` confirmed clean-slate redirect to `/login`, System Admin login (`admin`), user creation (`a.sharifi`, `انباردار`, `mustChangePassword`), one-time credentials summary + 1-click copy, logout, forced first-login password change with prefilled current password and automatic navigation to `/warehouse`, RBAC enforcement, reload persistence, and zero console errors.
+
+### CI/CD — GitHub Pages Deployment
+
+- Updated `.github/workflows/ci.yml` with `pages: write` / `id-token: write` permissions, `VITE_BASE_PATH: /${{ github.event.repository.name }}/` build env, `dist/404.html` SPA fallback copy, `actions/upload-pages-artifact@v3`, and a `deploy` job using `actions/deploy-pages@v4` on `master`/`main` pushes and `workflow_dispatch` (skipped for pull requests).
+- Updated `vite.config.ts` to read `base: process.env.VITE_BASE_PATH ?? '/'` so local dev keeps `/` while GitHub Pages serves cleanly from `/mehregan-web1/`.
+- Updated `src/layouts/components/AppSidebar.vue` to resolve `brand/fallback.svg` via `import.meta.env.BASE_URL` instead of a root-relative path.
