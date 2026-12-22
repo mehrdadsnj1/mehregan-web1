@@ -26,7 +26,11 @@ const alerts = computed<StockAlert[]>(() => (tab.value === 'stock' ? props.data.
     >
     <BaseTabs v-model="tab" class="-mt-2 text-sm font-medium" :tabs="tabs" />
     <div class="max-h-[455px] divide-y overflow-y-auto pe-1">
-      <article v-for="a in alerts" :key="a.taskId + a.itemId" class="space-y-2 py-4">
+      <article
+        v-for="a in alerts"
+        :key="a.taskId + a.itemId"
+        class="space-y-2 py-4 focus:bg-surface/50"
+      >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <strong>{{ fa(a.item.name) }}</strong>
           <StatusBadge v-if="a.source === 'schedule'" :variant="a.days < 3 ? 'danger' : 'warning'">{{

@@ -79,6 +79,7 @@ export function connectCache(cache: QueryClient) {
     }
     if (keys.some((key) => key !== 'presence')) {
       for (const key of [
+        'dashboard',
         'warehouseAlerts',
         'warehouse',
         'procurement',

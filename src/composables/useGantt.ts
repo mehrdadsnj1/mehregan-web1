@@ -1,3 +1,4 @@
+import { useDashboardTarget } from './useDashboardTarget'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/vue-query'
 import { useAuth } from '../stores/auth'
@@ -74,6 +75,12 @@ export function useGantt() {
     closeAll,
     { flush: 'sync' },
   )
+  useDashboardTarget(session, ({ plan }, query) => {
+    const task = plan.tasks.find((t) => t.id === query.task)
+    if (task) select(task.id)
+    else if (typeof query.floor === 'string' && plan.tasks.some((t) => t.location.floorId === query.floor))
+      filters.value.floor = query.floor
+  })
   const save = useMutation({
     mutationFn: async (change: GanttChange | 'publish') => {
       const version = session.value!.version

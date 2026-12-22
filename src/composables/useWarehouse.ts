@@ -1,4 +1,5 @@
-import { computed, ref, watch } from 'vue'
+import { useDashboardTarget } from './useDashboardTarget'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { openWarehouse, type StockAlert } from '../services/warehouse'
 import { useAuth } from '../stores/auth'
@@ -59,6 +60,21 @@ export function useWarehouse() {
       alertTab.value = 'schedule'
     },
   )
+  useDashboardTarget(data, (workspace, query) => {
+    const tab = query.task ? 'schedule' : 'stock'
+    const alerts = tab === 'schedule' ? workspace.shortages : workspace.stock
+    const index = alerts.findIndex((a) => a.itemId === query.item && a.taskId === (query.task ?? ''))
+    if (index < 0) return
+    alertTab.value = tab
+    term.value = alerts[index]!.item.name
+    void nextTick(() => {
+      const target = document.querySelectorAll<HTMLElement>('#alerts article')[index]
+      if (!target) return
+      target.tabIndex = -1
+      target.focus({ preventScroll: true })
+      target.scrollIntoView({ block: 'center' })
+    })
+  })
   return {
     data,
     error,

@@ -1,3 +1,4 @@
+import { useDashboardTarget } from './useDashboardTarget'
 import { computed, ref, watch } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { openProcurement } from '../services/procurement'
@@ -39,5 +40,9 @@ export function useProcurement() {
       creating.value = false
     },
   )
+  useDashboardTarget(data, ({ requests }, query) => {
+    const row = requests.find((r) => r.id === query.request)
+    if (row) selected.value = row.id
+  })
   return { data, error, mode, stage, term, selected, creating, detail, filtered, filter, auth }
 }

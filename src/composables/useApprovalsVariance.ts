@@ -1,3 +1,4 @@
+import { useDashboardTarget } from './useDashboardTarget'
 import { computed, ref, watch } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { useAuth } from '../stores/auth'
@@ -149,6 +150,16 @@ export function useApprovalsVariance() {
       if (!id) inspecting.value = false
     },
   )
+  useDashboardTarget(data, (workspace, query) => {
+    const row = workspace.variances.find((v) => v.id === query.variance)
+    if (row) {
+      tab.value = 'variance'
+      decision.value = row
+    } else {
+      const report = workspace.reports.find((r) => r.id === query.report)
+      if (report) select(report.id)
+    }
+  })
   return {
     data,
     error,

@@ -8,6 +8,7 @@ import { pages } from './pages'
 import App from '../App.vue'
 
 const views: Record<string, () => Promise<{ default: Component }>> = {
+  dashboard: () => import('../views/DashboardView.vue'),
   settings: () => import('../views/SettingsView.vue'),
   gantt: () => import('../views/GanttView.vue'),
   project: () => import('../views/ProjectWizardView.vue'),

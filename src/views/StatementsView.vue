@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useDashboardTarget } from '../composables/useDashboardTarget'
 import { useStatements } from '../composables/useStatements'
 import type { AsBuiltInput, StatementRow } from '../services/statements'
 import AsBuiltDrawer from '../components/statements/AsBuiltDrawer.vue'
@@ -55,6 +56,11 @@ function openDrawer(row: StatementRow) {
   inspectedId.value = row.statement.id
   drawerOpen.value = true
 }
+
+useDashboardTarget(data, (workspace, query) => {
+  const row = workspace.rows.find((r) => r.statement.id === query.statement)
+  if (row) openDrawer(row)
+})
 
 async function handleSaveAsBuilt(input: AsBuiltInput) {
   const ok = await saveAsBuilt(input)
