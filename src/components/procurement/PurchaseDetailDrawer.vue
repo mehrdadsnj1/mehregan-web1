@@ -3,8 +3,8 @@ import { computed, ref, reactive, watch } from 'vue'
 import { Check } from 'lucide-vue-next'
 import { useSupplyAction } from '../../composables/useSupplyAction'
 import { estimateCost, stages } from '../../engines/procurementRules'
-import { saveOrder, referPurchase, type PurchaseRow, type ProcurementData } from '../../services/procurement'
-import { receivePurchase } from '../../services/warehouse'
+import type { PurchaseRow, ProcurementData } from '../../services/procurement'
+import { saveOrder, referPurchase, receivePurchase } from '../../services/adapters'
 import type { CommercialDetails } from '../../types/warehouse'
 import { fa } from '../../utils/persian'
 import BaseDrawer from '../ui/BaseDrawer.vue'
@@ -58,15 +58,15 @@ const actors = [
 ]
 function order(dispatch: boolean) {
   return submit(
-    (actor) => saveOrder(actor, p.id, details, dispatch),
+    (actor) => saveOrder(actor, p.id, details, dispatch, p.revision),
     dispatch ? 'ارسال به کارگاه ثبت شد.' : 'اطلاعات خرید ذخیره شد.',
   )
 }
 function refer() {
-  return submit((actor) => referPurchase(actor, p.id, buyer.value), 'درخواست به بازرگانی ارجاع شد.')
+  return submit((actor) => referPurchase(actor, p.id, buyer.value, p.revision), 'درخواست به بازرگانی ارجاع شد.')
 }
 function receive() {
-  return submit((actor) => receivePurchase(actor, p.id), 'تحویل و ورود به انبار ثبت شد.')
+  return submit((actor) => receivePurchase(actor, p.id, '', p.revision), 'تحویل و ورود به انبار ثبت شد.')
 }
 </script>
 <template>

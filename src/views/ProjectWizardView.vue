@@ -13,6 +13,8 @@ import SchedulePreviewStep from '../components/projectWizard/SchedulePreviewStep
 const wizard = useProjectWizard()
 const {
   auth,
+  ready,
+  retry,
   draft,
   step,
   create,
@@ -29,8 +31,12 @@ const {
 } = wizard
 </script>
 <template>
+  <div v-if="!ready" role="status" class="p-6 text-center text-sm text-muted">
+    {{ failure || 'در حال بارگذاری پروژه…' }}
+    <BaseButton v-if="failure" variant="outline" @click="retry">تلاش دوباره</BaseButton>
+  </div>
   <div
-    v-if="auth.can('projects.read')"
+    v-else-if="auth.can('projects.read')"
     class="mx-auto grid min-w-0 max-w-[1440px] grid-cols-1 gap-5 tabular-nums"
     :class="{ 'pb-16': demoSwitcherEnabled }"
   >

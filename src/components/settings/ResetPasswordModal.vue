@@ -6,7 +6,8 @@ import BaseButton from '../ui/BaseButton.vue'
 import BaseToggle from '../ui/BaseToggle.vue'
 import { useAuth } from '../../stores/auth'
 import { useAction } from '../../composables/useAction'
-import { resetUserPassword, type CredentialsHandoff } from '../../services/access'
+import type { CredentialsHandoff } from '../../services/access'
+import { resetUserPassword } from '../../services/adapters'
 import { generateSecurePassword } from '../../utils/password'
 
 const open = defineModel<boolean>({ required: true })

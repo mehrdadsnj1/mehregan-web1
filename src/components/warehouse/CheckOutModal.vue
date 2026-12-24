@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { checkOut, type WarehouseData } from '../../services/warehouse'
+import type { WarehouseData } from '../../services/warehouse'
+import { checkOut } from '../../services/adapters'
 import { useSupplyAction } from '../../composables/useSupplyAction'
 import { fa } from '../../utils/persian'
 import BaseModal from '../ui/BaseModal.vue'

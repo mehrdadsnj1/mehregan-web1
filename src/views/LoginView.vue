@@ -8,9 +8,9 @@ import BaseInput from '../components/ui/BaseInput.vue'
 import ArchitecturalBackground from '../components/login/ArchitecturalBackground.vue'
 import ForcePasswordChangeCard from '../components/login/ForcePasswordChangeCard.vue'
 import { useAuth } from '../stores/auth'
-import { requestPasswordReset } from '../services/auth'
+import { requestPasswordReset } from '../services/adapters'
 
-const DevQuickLogin = import.meta.env.DEV
+const DevQuickLogin = import.meta.env.VITE_DATA_SOURCE !== 'api' && import.meta.env.DEV
   ? defineAsyncComponent(() => import('../components/login/DevQuickLogin.vue'))
   : null
 
@@ -23,7 +23,7 @@ const password = ref('')
 const remember = ref(true)
 const showPassword = ref(false)
 const pending = ref(false)
-const error = ref('')
+const error = ref(auth.sessionError)
 const succeeded = ref(false)
 const lastPassword = ref('')
 

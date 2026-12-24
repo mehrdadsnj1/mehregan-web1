@@ -7,7 +7,7 @@ import {
   exportSnapshot,
   importSnapshot,
   restoreSnapshot,
-} from '../services/backup'
+} from '../services/adapters'
 import { useAction } from './useAction'
 
 export function useBackup() {

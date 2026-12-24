@@ -35,6 +35,7 @@ const {
 const inspectedId = ref<string | null>(null)
 const drawerOpen = ref(false)
 const finalizeOpen = ref(false)
+const finalizeRevision = ref<number>()
 const finalizeTargets = ref<StatementRow[]>([])
 
 const inspectedRow = computed(
@@ -69,12 +70,13 @@ async function handleSaveAsBuilt(input: AsBuiltInput) {
 
 function requestFinalize(rows: StatementRow[]) {
   if (!rows.length) return
+  finalizeRevision.value = data.value?.revision
   finalizeTargets.value = rows
   finalizeOpen.value = true
 }
 
 async function handleConfirmFinalize(remarks: string) {
-  const ok = await finalize(finalizeTargets.value, remarks)
+  const ok = await finalize(finalizeTargets.value, remarks, finalizeRevision.value)
   if (ok) {
     finalizeOpen.value = false
     finalizeTargets.value = []

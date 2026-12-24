@@ -9,7 +9,8 @@
     "test": "vitest run",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:contract": "vitest run tests/openapi.test.ts tests/apiAdapters.test.ts tests/apiWire.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/vazirmatn": "^5.3.1",
@@ -35,6 +36,7 @@
     "typescript": "^6.0.3",
     "vite": "^8.4.4",
     "vitest": "^5.1.2",
-    "vue-tsc": "^3.4.3"
+    "vue-tsc": "^3.4.3",
+    "yaml": "^2.9.1"
   }
 }

@@ -78,7 +78,11 @@ function unitLabelOf(db: Database, projectId: string, floorId: string, unitId: s
   return unitId
 }
 
-export function openStatements(actor: Actor) {
+export function openStatements(actor: Actor): ReturnType<typeof statementWorkspace> & {revision?: number} {
+  return statementWorkspace(actor)
+}
+
+function statementWorkspace(actor: Actor) {
   const db = inspect()
   requireSupply(db, actor, 'statements.read')
   const { projectId } = actor

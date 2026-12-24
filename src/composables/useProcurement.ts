@@ -1,7 +1,7 @@
 import { useDashboardTarget } from './useDashboardTarget'
 import { computed, ref, watch } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
-import { openProcurement } from '../services/procurement'
+import { openProcurement } from '../services/adapters'
 import { useAuth } from '../stores/auth'
 import { searchKey } from '../utils/persian'
 

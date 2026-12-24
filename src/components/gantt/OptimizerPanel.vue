@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { useQuery } from '@tanstack/vue-query'
 import { computed, onMounted, ref, watch } from 'vue'
 import { Sparkles, X } from 'lucide-vue-next'
 import { fa } from '../../utils/persian'
-import { previewOptimization } from '../../services/schedule'
+import { previewOptimization } from '../../services/adapters'
 import { useAuth } from '../../stores/auth'
 import type { Activity } from '../../engines/ganttLayout'
 import BaseCard from '../ui/BaseCard.vue'
@@ -21,7 +22,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
   apply: [target: number]
-  preview: [result: ReturnType<typeof previewOptimization> | undefined]
+  preview: [result: Awaited<ReturnType<typeof previewOptimization>> | undefined]
 }>()
 const auth = useAuth()
 const target = ref(
@@ -32,16 +33,14 @@ const target = ref(
 const heading = ref<HTMLElement>()
 onMounted(() => heading.value?.closest('section')?.scrollIntoView({ block: 'nearest' }))
 watch(target, () => emit('preview', undefined))
-const simulation = computed(() => {
-  if (!Number.isSafeInteger(target.value) || target.value < 1 || target.value >= props.duration)
-    return { error: 'هدف باید عددی صحیح و مثبت و کمتر از مدت فعلی باشد.' }
-  try {
-    return { result: previewOptimization(auth.actor, props.version, target.value) }
-  } catch (e) {
-    return { error: (e as Error).message }
-  }
+const valid = computed(() => Number.isSafeInteger(target.value) && target.value >= 1 && target.value < props.duration)
+const { data: result, error } = useQuery({
+  queryKey: computed(() => ['mehregan', 'optimizer', auth.actor, props.version, target.value]),
+  queryFn: () => previewOptimization(auth.actor, props.version, target.value),
+  enabled: valid,
+  retry: false,
 })
-const result = computed(() => simulation.value.result)
+const failure = computed(() => valid.value ? error.value?.message : 'هدف باید عددی صحیح و مثبت و کمتر از مدت فعلی باشد.')
 const columns = [
   { key: 'name', label: 'فعالیت' },
   { key: 'crews', label: 'اکیپ فعلی ← پیشنهادی' },
@@ -92,7 +91,7 @@ const rows = computed(() => {
         <b class="text-success">{{ fa(duration - result.simulatedDurationDays) }} روز کاهش</b>
       </template>
     </div>
-    <p v-if="simulation.error" class="mt-3 text-danger">{{ simulation.error }}</p>
+    <p v-if="failure" class="mt-3 text-danger">{{ failure }}</p>
     <p v-if="result && !result.targetMet" class="mt-3 rounded bg-warning/10 p-2 text-sm" role="status">
       با توجه به سقف اکیپ‌ها، ظرفیت کارگاه و محدودیت‌های برنامه، هدف دست‌یافتنی نیست. بهترین مدت محاسبه‌شده
       {{ fa(result.simulatedDurationDays) }} روز کاری است.

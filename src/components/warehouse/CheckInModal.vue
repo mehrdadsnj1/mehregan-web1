@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { checkIn, receivePurchase, type WarehouseData } from '../../services/warehouse'
+import type { WarehouseData } from '../../services/warehouse'
+import { checkIn, receivePurchase } from '../../services/adapters'
 import { useSupplyAction } from '../../composables/useSupplyAction'
 import { fa } from '../../utils/persian'
 import BaseModal from '../ui/BaseModal.vue'
@@ -27,7 +28,7 @@ const modes = [
 function save() {
   if (mode.value === 'purchase')
     return submit(
-      (actor) => receivePurchase(actor, request.value, notes.value),
+      (actor) => receivePurchase(actor, request.value, notes.value, selected.value?.revision),
       'تحویل و ورود به انبار ثبت شد.',
     )
   return submit(

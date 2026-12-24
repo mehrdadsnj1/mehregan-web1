@@ -2,7 +2,8 @@ import { useDashboardTarget } from './useDashboardTarget'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/vue-query'
 import { useAuth } from '../stores/auth'
-import { openGantt, saveGantt, publishSchedule, type previewOptimization } from '../services/schedule'
+import type { previewOptimization } from '../services/schedule'
+import { openGantt, saveGantt, publishSchedule } from '../services/adapters'
 import { useAction } from './useAction'
 import { activityList, visibleRows, type GanttFilters } from '../engines/ganttLayout'
 import type { GanttChange } from '../engines/gantt'
@@ -84,8 +85,8 @@ export function useGantt() {
   const save = useMutation({
     mutationFn: async (change: GanttChange | 'publish') => {
       const version = session.value!.version
-      if (change === 'publish') publishSchedule(auth.actor, version)
-      else saveGantt(auth.actor, version, change)
+      if (change === 'publish') await publishSchedule(auth.actor, version)
+      else await saveGantt(auth.actor, version, change)
     },
     onSuccess: () => cache.invalidateQueries({ queryKey: ['mehregan', 'gantt'] }),
   })

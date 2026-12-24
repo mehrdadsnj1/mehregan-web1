@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive } from 'vue'
 import { useSupplyAction } from '../../composables/useSupplyAction'
-import { createPurchase } from '../../services/procurement'
+import { createPurchase } from '../../services/adapters'
 import type { SupplyChoices } from '../../services/supply'
 import type { StockAlert } from '../../services/warehouse'
 import type { PurchaseDraft } from '../../types/warehouse'

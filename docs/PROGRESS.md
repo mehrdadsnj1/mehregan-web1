@@ -191,3 +191,25 @@
 | `VITE_BASE_PATH=/mehregan-web1/ npm run test:e2e` | 17 passed after a clean offline npm install with no prior build output. Both preview ports were released |
 
 Chromium checks used the installed Google Chrome binary. No external asset requests, HTTP errors, uncaught runtime errors, browser console warnings or page-level overflow were observed in the tested flows. The Pages path was verified using local Vite preview. A clean npm install still reports upstream deprecations including `lucide-vue-next` and an npm notice about the `vue-demi` postinstall script.
+
+## Phase 5 — Backend integration contract and pluggable transport
+
+- [x] **5.1 Contract.** Created `docs/openapi.yaml` and `docs/BACKEND_CONTRACT.md`. The OpenAPI 3.1 document covers 87 operations on 78 paths with 157 named schemas. The guide maps operation IDs to membership, role, grant and ownership checks. It specifies cookie refresh, signed review transitions, atomic stock receipts, progress and billing, revision conflicts, replay safety, single-use deductions, selective restore, media, events and Persian errors. Public user and export schemas exclude credential verifiers.
+- [x] **5.2 Client and configuration.** Created `.env.example`, `src/types/api.ts` and `src/services/{config,environment,apiClient}.ts`. Updated `vite.config.ts` to validate configuration at startup and build time. The fetch client keeps access tokens in memory, includes refresh cookies, shares concurrent refreshes and allows one replay with the same body, signal, key and revision. Login, recovery, refresh and logout bypass interception.
+- [x] **5.3 Domain adapters.** Created `src/services/adapters/{contract,index}.ts`, `src/services/adapters/mock/index.ts` and `src/services/adapters/api/{account,index,operations,planning,routes,transport,wire}.ts`. The mock adapter delegates to the existing services. The HTTP adapter converts calendar dates and decimal values, maps authenticated workspace reads and submits individual transactional commands. Updated `src/services/{auth,index,mockDb,statements,warehouse}.ts`, `src/types/warehouse.ts`, `src/app.ts`, `src/router/index.ts`, `src/stores/auth.ts`, `src/demoSwitcher.ts` and the affected callers. API mode gates protected queries until session restoration or forced password change completes. Wizard loads, WBS imports, optimizer previews and Gantt saves support asynchronous results. Switching data source requires only environment configuration and a restart or rebuild.
+- [x] **5.4 Live updates and media.** Created `src/services/{realtime,media}.ts` and updated `src/composables/{useImageUpload,useProjectPresence}.ts`. Mock mode keeps compressed Data URLs and cross-tab synchronization. API mode uploads compressed image Blobs, accepts HTTPS object URLs and uses project-scoped WebSocket events with exponential reconnect and polling fallback. Logout stops active transports.
+- [x] **5.5 Tests.** Added `tests/{apiClient,apiAdapters,apiWire,openapi,media,realtime}.test.ts` and the `npm run test:contract` script. Updated `package.json` and `package-lock.json`. The only new dependency is the development-only YAML parser. Contract tests check operation and path agreement, all internal references, request and response conventions, authentication and concurrency headers.
+- [x] **5.6 Handoff.** Updated `README.md` and this log. The repository remains frontend-only. Mock mode is the default for local demos and GitHub Pages.
+
+### Phase 5 verification — 2026-12-24
+
+| Gate | Result |
+| --- | --- |
+| `npx vue-tsc --noEmit` | Passed with zero errors |
+| `npx vitest run` | 247 passed across 24 files, including all 199 Phase 4 tests and 48 new tests |
+| `npm run test:contract` | 20 passed, 87 operations matched and 1,170 internal references resolved |
+| `npm run build` | Passed with the default mock transport |
+| `npm run test:e2e` | 17 passed at the root base path |
+| `VITE_BASE_PATH=/mehregan-web1/ npm run test:e2e` | 17 passed on local Pages preview |
+
+Additional checks validated the component schemas as JSON Schema 2020-12 and confirmed an API build fails when the required base URL is missing. A configured API build excluded seeded records, demo passwords and developer controls even with the optional switcher flag enabled. A Chromium smoke test using intercepted HTTP responses exercised forced password change, dashboard navigation, polling and session restoration after reload. Only the active project ID was persisted in that browser. Live server cookie enforcement, database transactions, object storage and a deployed WebSocket service still require verification against an independently implemented backend.

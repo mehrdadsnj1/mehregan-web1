@@ -6,7 +6,7 @@ import BaseSelect from '../ui/BaseSelect.vue'
 import BaseInput from '../ui/BaseInput.vue'
 import type { MasterWbs } from '../../composables/useMasterWbs'
 import { disciplines, type WbsActivity, type WbsChapter } from '../../types/wbs'
-import { saveWbsItem } from '../../services/wbs'
+import { saveWbsItem } from '../../services/adapters'
 import { searchKey, latinDigits } from '../../utils/persian'
 const props = defineProps<{
   workspace: MasterWbs

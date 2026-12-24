@@ -3,7 +3,10 @@ import { computed, onMounted, watch } from 'vue'
 import { useAuth } from '../stores/auth'
 import { useProject } from '../stores/project'
 import { useDomain } from '../services'
-import { directory, connectActivity } from '../services/profile'
+import { directory, connectActivity as connectMockActivity } from '../services/profile'
+import { connectApiActivity } from '../services/realtime'
+import { isApi } from '../services/config'
+const connectActivity = isApi ? connectApiActivity : connectMockActivity
 export function useProjectPresence() {
   const auth = useAuth(),
     project = useProject()

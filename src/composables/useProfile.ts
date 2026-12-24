@@ -2,7 +2,7 @@ import { ref, watch, computed } from 'vue'
 import { useAuth } from '../stores/auth'
 import { useAction } from './useAction'
 import { useImageUpload } from './useImageUpload'
-import { updateProfile, updatePresence } from '../services/profile'
+import { updateProfile, updatePresence } from '../services/adapters'
 import { presenceLabels, type PresenceStatus } from '../types/profile'
 import { useProjectPresence } from './useProjectPresence'
 export function useProfile() {

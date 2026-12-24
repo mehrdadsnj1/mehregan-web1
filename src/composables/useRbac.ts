@@ -2,7 +2,7 @@ import { computed, ref, watch } from 'vue'
 import { useAuth } from '../stores/auth'
 import { pages } from '../router/pages'
 import { allowed, columns } from '../services/permissions'
-import { createRole, saveRole, deleteRole } from '../services/access'
+import { createRole, saveRole, deleteRole } from '../services/adapters'
 import type { Role, RoleId } from '../types/rbac'
 import { useAction } from './useAction'
 

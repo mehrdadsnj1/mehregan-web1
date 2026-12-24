@@ -6,6 +6,7 @@ import BaseModal from '../ui/BaseModal.vue'
 import BaseSelect from '../ui/BaseSelect.vue'
 import BaseTabs from '../ui/BaseTabs.vue'
 import { useBackup } from '../../composables/useBackup'
+import { isApi } from '../../services/config'
 import { slices } from '../../types/backup'
 const {
   mode,
@@ -53,7 +54,7 @@ const {
             @change="upload"
         /></label>
       </div>
-      <p class="text-xs leading-5 text-muted">
+      <p v-if="!isApi" class="text-xs leading-5 text-muted">
         حداکثر ۵ نسخه در مرورگر نگهداری می‌شود. در صورت کمبود فضا، قدیمی‌ترین نسخه‌ها حذف می‌شوند.
       </p>
     </div>

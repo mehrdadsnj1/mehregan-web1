@@ -1,17 +1,14 @@
 import { computed, reactive, ref } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computeStatementMetrics, type StatementStage } from '../engines/billing'
+import type { AsBuiltInput, DeductionInput, FinalizeItemInput, StatementRow } from '../services/statements'
 import {
   finalizeStatements,
   openStatements,
   recordAsBuilt,
   upsertStatementDeduction,
-  type AsBuiltInput,
-  type DeductionInput,
-  type FinalizeItemInput,
-  type StatementRow,
-} from '../services/statements'
-import { exportStatementsExcel } from '../services/statementExcel'
+  exportStatementsExcel,
+} from '../services/adapters'
 import { useAuth } from '../stores/auth'
 import { useProject } from '../stores/project'
 import { searchKey } from '../utils/persian'
@@ -126,13 +123,13 @@ export function useStatements() {
 
   async function saveDeduction(input: DeductionInput) {
     return action.run(async () => {
-      const saved = await upsertStatementDeduction(actor.value, input)
+      const saved = await upsertStatementDeduction(actor.value, input, query.data.value?.revision)
       await invalidate()
       return saved
     }, 'مبلغ کسر مغایرت مصالح با موفقیت ثبت شد.')
   }
 
-  async function finalize(rowsToLock: StatementRow[], remarks?: string) {
+  async function finalize(rowsToLock: StatementRow[], remarks?: string, revision?: number) {
     const items: FinalizeItemInput[] = rowsToLock.map((row) => {
       const draft = decisionFor(row)
       return {
@@ -145,10 +142,14 @@ export function useStatements() {
       }
     })
     return action.run(async () => {
-      const result = await finalizeStatements(actor.value, {
-        items,
-        ...(remarks ? { remarks } : {}),
-      })
+      const result = await finalizeStatements(
+        actor.value,
+        {
+          items,
+          ...(remarks ? { remarks } : {}),
+        },
+        revision,
+      )
       await invalidate()
       return result
     }, 'صورت‌وضعیت با موفقیت تأیید نهایی و قفل شد.')

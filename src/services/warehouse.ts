@@ -272,6 +272,7 @@ export function openWarehouse(actor: Actor) {
     .filter((p) => p.status === 'sent')
     .map((p) => ({
       value: p.id,
+      ...(p.revision !== undefined && {revision: p.revision}),
       label:
         p.code +
         ' · ' +

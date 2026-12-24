@@ -1,23 +1,30 @@
 import { demoSwitcherEnabled } from '../demoSwitcher'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useQueryClient } from '@tanstack/vue-query'
-import { useDomain } from '../services'
+import { useDomain, domainQuery, sessionReady } from '../services'
+import { apiClient, ApiError } from '../services/apiClient'
+import { isApi } from '../services/config'
+import { currentSession } from '../services/adapters/api/account'
+import { disconnectRealtime } from '../services/realtime'
 import { useProject } from './project'
 import { allowed } from '../services/permissions'
 import { landingFor } from '../services/access'
 import {
   changePassword as changeUserPassword,
-  clearPersistedSession,
-  LOGGED_OUT_KEY,
   login as loginService,
   logout as logoutService,
+} from '../services/adapters'
+import {
+  clearPersistedSession,
+  LOGGED_OUT_KEY,
   readPersistedSession,
+  type AuthResult,
 } from '../services/auth'
 import { pages } from '../router/pages'
 import type { Actor, RoleId } from '../types/rbac'
 
-const isTestEnv = import.meta.env.MODE === 'test'
+const isTestEnv = !isApi && import.meta.env.MODE === 'test'
 
 export const useAuth = defineStore('auth', () => {
   const project = useProject()
@@ -27,14 +34,12 @@ export const useAuth = defineStore('auth', () => {
   const { data: roles } = useDomain('roles')
   const { data: disabled } = useDomain('disabledModules')
 
-  const saved = readPersistedSession()
+  const saved = isApi ? null : readPersistedSession()
   const devRole = demoSwitcherEnabled && globalThis.sessionStorage?.getItem('mehregan.demoRole')
   const devUser = demoSwitcherEnabled && globalThis.sessionStorage?.getItem('mehregan.demoUser')
-  const loggedOutFlag = globalThis.sessionStorage?.getItem(LOGGED_OUT_KEY) === '1'
+  const loggedOutFlag = !isApi && globalThis.sessionStorage?.getItem(LOGGED_OUT_KEY) === '1'
 
-  const authenticated = ref(
-    Boolean(saved) || Boolean(devRole && devUser) || (isTestEnv && !loggedOutFlag),
-  )
+  const authenticated = ref(Boolean(saved) || Boolean(devRole && devUser) || (isTestEnv && !loggedOutFlag))
   const activeRole = ref<RoleId>(
     ((devRole || saved?.role || (isTestEnv ? 'projectManager' : '')) as RoleId) || 'projectManager',
   )
@@ -63,6 +68,7 @@ export const useAuth = defineStore('auth', () => {
   }
 
   function switchRole(id: RoleId, preferred?: string) {
+    if (isApi) return
     const candidates = assignments.value.filter((m) => m.roleIds.includes(id))
     const nextUserId =
       candidates.find((m) => m.userId === (preferred ?? id))?.userId ?? candidates[0]?.userId ?? ''
@@ -77,8 +83,63 @@ export const useAuth = defineStore('auth', () => {
     syncProjectSelection()
   }
 
+  const sessionError = ref('')
+  function expireSession() {
+    sessionReady.value = false
+    authenticated.value = false
+    userId.value = ''
+    project.selected = ''
+    project.activity.clear()
+    disconnectRealtime()
+    apiClient.setAccessToken(null)
+    for (const query of cache.getQueryCache().findAll({ queryKey: ['mehregan'] })) query.reset()
+    cache.getMutationCache().clear()
+  }
+
+  async function acceptSession(result: AuthResult, restore = false) {
+    try {
+      if (result.user.mustChangePassword) {
+        cache.setQueryData(['mehregan', 'users'], [result.user])
+      } else {
+        const keys = ['projects', 'members', 'roles', 'disabledModules', 'users'] as const
+        await Promise.all(
+          keys.map((key) => cache.fetchQuery({ ...domainQuery(key), staleTime: 0, retry: false })),
+        )
+      }
+      activeRole.value = result.role
+      userId.value = result.userId
+      sessionReady.value = !result.user.mustChangePassword
+      await nextTick()
+      if (
+        !apiClient.getAccessToken() ||
+        !users.value?.some((u) => u.id === result.userId && u.isActive !== false)
+      )
+        throw new Error('نشست کاربری معتبر نیست.')
+      syncProjectSelection(restore ? undefined : result.projectId)
+      sessionError.value = ''
+      authenticated.value = true
+    } catch (error) {
+      expireSession()
+      throw error
+    }
+  }
+
+  async function restoreSession() {
+    try {
+      await apiClient.refresh()
+      await acceptSession(await currentSession(), true)
+    } catch (error) {
+      expireSession()
+      if (!(error instanceof ApiError && error.status === 401)) sessionError.value = (error as Error).message
+    }
+  }
+
   async function login(identity: string, password: string, remember = true) {
     const result = await loginService(identity, password, remember)
+    if (isApi) {
+      await acceptSession(result)
+      return result
+    }
     authenticated.value = true
     activeRole.value = result.role
     userId.value = result.userId
@@ -92,6 +153,15 @@ export const useAuth = defineStore('auth', () => {
   }
 
   async function logout() {
+    if (isApi) {
+      expireSession()
+      try {
+        await logoutService()
+      } catch {
+        sessionError.value = 'خروج محلی انجام شد. لغو نشست در سرور تأیید نشد.'
+      }
+      return
+    }
     const currentId = userId.value
     authenticated.value = false
     userId.value = ''
@@ -103,7 +173,8 @@ export const useAuth = defineStore('auth', () => {
   async function changePassword(currentPassword: string, newPassword: string) {
     if (!userId.value) throw new Error('نشست کاربری فعال نیست.')
     const updated = await changeUserPassword(userId.value, currentPassword, newPassword)
-    await cache.invalidateQueries({ queryKey: ['mehregan', 'users'] })
+    if (isApi) await acceptSession(await currentSession())
+    else await cache.invalidateQueries({ queryKey: ['mehregan', 'users'] })
     return updated
   }
 
@@ -114,7 +185,8 @@ export const useAuth = defineStore('auth', () => {
       authenticated.value = false
       userId.value = ''
       project.selected = ''
-      clearPersistedSession(true)
+      if (isApi) expireSession()
+      else clearPersistedSession(true)
       return false
     }
     syncProjectSelection()
@@ -175,6 +247,9 @@ export const useAuth = defineStore('auth', () => {
     assignments,
     accessibleProjects,
     switchRole,
+    restoreSession,
+    expireSession,
+    sessionError,
     login,
     logout,
     changePassword,

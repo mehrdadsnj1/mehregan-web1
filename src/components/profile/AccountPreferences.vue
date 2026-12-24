@@ -6,7 +6,7 @@ import BaseToggle from '../ui/BaseToggle.vue'
 import BaseCard from '../ui/BaseCard.vue'
 import StatusBadge from '../ui/StatusBadge.vue'
 import { useAuth } from '../../stores/auth'
-import { listSessions, updatePreferences } from '../../services/profile'
+import { listSessions, updatePreferences } from '../../services/adapters'
 import { defaults, preferenceLabels, type Preferences } from '../../types/profile'
 import { useAction } from '../../composables/useAction'
 const auth = useAuth(),

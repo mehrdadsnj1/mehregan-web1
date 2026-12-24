@@ -27,7 +27,8 @@ watch(
     if (!ok) void router.replace(auth.authenticated && !auth.mustChangePassword ? '/' : { name: 'login' })
   },
 )
-const DevRoleSwitcher = import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_SWITCHER === 'true'
+const DevRoleSwitcher = import.meta.env.VITE_DATA_SOURCE !== 'api' &&
+  (import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_SWITCHER === 'true')
   ? defineAsyncComponent(() => import('./components/DevRoleSwitcher.vue'))
   : null
 </script>

@@ -1,7 +1,8 @@
 import { computed, type Ref } from 'vue'
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { buildSchedule } from '../services/schedule'
-import { publishProject, type openSetup } from '../services/projects'
+import type { openSetup } from '../services/projects'
+import { publishProject } from '../services/adapters'
 import { useAuth } from '../stores/auth'
 
 export function projectError(error: unknown) {

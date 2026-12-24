@@ -1,3 +1,4 @@
+import { isApi } from './config'
 import { migrateReportLinks } from './reportMigration'
 import { projectInventory } from './planning'
 import { migrateWarehouse } from '../engines/procurementRules'
@@ -90,7 +91,12 @@ function load(): Database {
   }
   return fresh()
 }
-let state = load()
+let state: Database
+if (!isApi) state = load()
+
+export function requireMock() {
+  if (isApi) throw new Error('پایگاه داده دمو در حالت API غیرفعال است.')
+}
 type Listener = (data: DemoData, keys: (keyof DemoData)[]) => void
 const subscribers = new Set<Listener>()
 export function subscribe(listener: Listener) {
@@ -109,6 +115,7 @@ function publish(next: Database) {
 }
 let channel: BroadcastChannel | undefined
 export function syncTabs() {
+  requireMock()
   function refresh() {
     publish(load())
   }
@@ -151,6 +158,7 @@ function commit(next: Database, retainingNewSnapshot = false) {
   channel?.postMessage('updated')
 }
 export function inspect() {
+  requireMock()
   return structuredClone(state)
 }
 export function transaction<T>(change: (draft: Database) => T) {
@@ -161,6 +169,7 @@ export function transaction<T>(change: (draft: Database) => T) {
 }
 // A competing tab can commit before its BroadcastChannel notification arrives.
 export async function reviewTransaction<T>(change: (draft: Database) => T) {
+  requireMock()
   function run() {
     if (globalThis.localStorage?.getItem?.(key)) publish(load())
     return transaction(change)
@@ -169,9 +178,11 @@ export async function reviewTransaction<T>(change: (draft: Database) => T) {
   return locks ? locks.request(key + '.reviews', async () => run()) : run()
 }
 export async function resetDemoData() {
+  requireMock()
   commit(fresh())
 }
 export async function read<K extends keyof DemoData>(domain: K): Promise<DemoData[K]> {
+  requireMock()
   return structuredClone(state[domain])
 }
 export async function save<

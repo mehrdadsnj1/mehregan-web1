@@ -1,6 +1,7 @@
 import { ref, shallowRef } from 'vue'
 import { mergeBoq } from '../engines/boq'
-import { exportBoq, parseBoq, type BoqChange } from '../services/boqExcel'
+import type { BoqChange } from '../services/boqExcel'
+import { exportBoq, parseBoq } from '../services/adapters'
 import { downloadWorkbook } from '../utils/excel'
 import type { Wizard } from './useProjectWizard'
 
@@ -25,7 +26,9 @@ export function useBoqExcel({ draft, wbs, editable, auth }: Wizard) {
   }
   function download() {
     if (!auth.can('projects.read')) return
-    return run(async () => downloadWorkbook(await exportBoq(draft.value, wbs.value), 'Mehregan-BOQ.xlsx'))
+    return run(async () =>
+      downloadWorkbook(await exportBoq(draft.value, wbs.value, auth.actor), 'Mehregan-BOQ.xlsx'),
+    )
   }
   function choose(file: File) {
     if (!editable.value) return
@@ -36,7 +39,7 @@ export function useBoqExcel({ draft, wbs, editable, auth }: Wizard) {
     return run(async () => {
       if (!/\.xlsx$/i.test(file.name) || file.size > 5 * 1024 * 1024)
         throw new Error('فایل ‎.xlsx با حجم حداکثر ۵ مگابایت انتخاب کنید.')
-      preview.value = await parseBoq(await file.arrayBuffer(), draft.value, wbs.value)
+      preview.value = await parseBoq(await file.arrayBuffer(), draft.value, wbs.value, auth.actor)
     })
   }
   function apply() {

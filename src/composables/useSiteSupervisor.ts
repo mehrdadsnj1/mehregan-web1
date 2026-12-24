@@ -3,13 +3,8 @@ import { useQuery } from '@tanstack/vue-query'
 import type { DailyReport, DailyTaskLog } from '../types/dailyReport'
 import type { JalaliDate, TaskLocation } from '../types/project'
 import { byDay, editable, inspectActivity, isUnplanned, samePlace } from '../engines/dailyReportRules'
-import {
-  newReport,
-  openDailyReports,
-  saveDraft,
-  submitReport,
-  type DailyWorkspace,
-} from '../services/dailyReports'
+import { newReport, type DailyWorkspace } from '../services/dailyReports'
+import { openDailyReports, saveDraft, submitReport } from '../services/adapters'
 import { useAuth } from '../stores/auth'
 import { searchKey } from '../utils/persian'
 import { useAction } from './useAction'

@@ -2,6 +2,7 @@ import type { Component } from 'vue'
 import { createRouter, type RouterHistory } from 'vue-router'
 import type { Pinia } from 'pinia'
 import type { QueryClient } from '@tanstack/vue-query'
+import { isApi } from '../services/config'
 import { domainQuery } from '../services'
 import { useAuth } from '../stores/auth'
 import { pages } from './pages'
@@ -44,12 +45,17 @@ export function createAppRouter(history: RouterHistory, pinia: Pinia, cache: Que
       { path: '/:pathMatch(.*)*', redirect: '/' },
     ],
   })
+  let bootstrap: Promise<void> | undefined
   router.beforeEach(async (to) => {
-    await Promise.all(
-      (['projects', 'roles', 'members', 'users', 'disabledModules'] as const).map((key) =>
-        cache.ensureQueryData(domainQuery(key)),
-      ),
-    )
+    if (isApi) {
+      bootstrap ??= useAuth(pinia).restoreSession()
+      await bootstrap
+    } else
+      await Promise.all(
+        (['projects', 'roles', 'members', 'users', 'disabledModules'] as const).map((key) =>
+          cache.ensureQueryData(domainQuery(key)),
+        ),
+      )
     const auth = useAuth(pinia)
     auth.reconcileSession()
     if (!auth.authenticated) {

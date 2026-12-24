@@ -2,7 +2,7 @@ import { computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { useAuth } from '../stores/auth'
 import { useProject } from '../stores/project'
-import { openDashboard } from '../services/dashboard'
+import { openDashboard } from '../services/adapters'
 import { useProjectPresence } from './useProjectPresence'
 
 export function useDashboard() {

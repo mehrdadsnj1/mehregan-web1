@@ -66,6 +66,7 @@ type PurchaseOrder = ProcurementReferral & {
 } & ({ invoiceRef: string } | { proformaInvoiceUrl: string })
 
 export type PurchaseRequest = {
+  revision?: number
   id: string
   projectId: string
   code?: string

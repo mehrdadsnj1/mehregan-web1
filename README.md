@@ -1,6 +1,6 @@
 # Mehregan Web
 
-Persian RTL construction management demo built with Vue 3, TypeScript, Pinia, Vue Query and Vite 8. Use Node.js 22.12+ and npm.
+Persian RTL construction management frontend built with Vue 3, TypeScript, Pinia, Vue Query and Vite 8. Use Node.js 22.12+ and npm.
 
 ## Run locally
 
@@ -12,6 +12,26 @@ npm run dev
 Open the URL Vite prints. The development login screen offers quick login. After login, use **تغییر نقش** to switch roles or **ریست دیتای دمو** to restore the seed data. Reset replaces local demo edits.
 
 The demo stores records in browser localStorage under `mehregan.demo.v1`. Its working date is ۱۴۰۵/۱/۲۶. For a live handoff, open separate tabs on the same origin and uncheck **مرا به خاطر بسپار** at each login. Tabs share project data and keep separate sessions. Authentication and permissions are simulated in the browser. Use sample data only.
+
+## Data source and backend integration
+
+The default is `mock`. It runs locally and on GitHub Pages without an API. For integration, copy [.env.example](.env.example) to `.env.local` and set the variables below. Restart Vite or rebuild after changing them.
+
+| Variable | Behavior |
+| --- | --- |
+| `VITE_DATA_SOURCE` | `mock` or `api`. An unknown mode stops startup. |
+| `VITE_API_BASE_URL` | Required for `api`. Include the API prefix, e.g. `/api/v1` or `https://api.example.org/api/v1`. Independent of the SPA base path. |
+| `VITE_WS_URL` | Optional WebSocket endpoint, e.g. `wss://api.example.org/events`. If omitted, the client polls for project updates. |
+
+All Vite variables are public. Keep credentials and tokens out of these files. The following example builds the API client with a same-origin API prefix.
+
+```sh
+VITE_DATA_SOURCE=api VITE_API_BASE_URL=/api/v1 npm run build
+```
+
+API mode requires a separately deployed service implementing [the OpenAPI 3.1 specification](docs/openapi.yaml) and [the backend engineering guide](docs/BACKEND_CONTRACT.md). Serve over HTTPS. Configure credentialed CORS for the exact frontend origin when using a separate API origin. The application keeps bearer tokens in memory and requests a rotating HttpOnly refresh cookie. It restores sessions through refresh and me, and redirects to login on expiry. It never uses demo credentials or records as a fallback. Both developer controls are disabled in API mode.
+
+Application code imports transport-dependent operations from `src/services/adapters`. The selection is shared by all screens. The mock adapter delegates to the original local services. HTTP adapters map date, decimal and version fields at the boundary, send compressed images as multipart files, and download XLSX workbooks. API backups use public account projections. Keep demo snapshots with the demo, since they can include local password verifiers.
 
 ## Demo accounts
 
@@ -34,10 +54,13 @@ For a short demo, open the supervisor's draft for unit ۲A, complete the wall ac
 
 ```sh
 npm run typecheck
+npm run test:contract
 npm test
 npm run build
 npm run test:e2e
 ```
+
+Run the regression suite in the default mock environment. `npm run test:contract` checks the YAML, internal references, request and response conventions, operation registry, wire conversions and adapter behavior. The full Vitest suite also covers refresh concurrency, media and real-time transport with simulated responses. These tests run without a backend.
 
 After `npm ci`, `npm run test:e2e` works independently. It builds production and demo bundles in `dist/` and `dist-demo/`, starts Vite previews on loopback ports 4173 and 4174, runs Chromium, and stops both servers. Keep both ports free. Playwright checks local browser installations first and downloads Chromium if needed. On minimal Linux hosts, install missing browser libraries with `npx playwright install-deps chromium`.
 

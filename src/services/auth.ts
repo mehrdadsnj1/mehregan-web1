@@ -1,5 +1,5 @@
 import { demoSwitcherEnabled } from '../demoSwitcher'
-import { inspect, transaction } from './mockDb'
+import { inspect, requireMock, transaction } from './mockDb'
 import { latinDigits } from '../utils/persian'
 import { hashPassword, verifyPassword } from '../utils/password'
 import { normalizeUsername } from './seedAccess'
@@ -23,6 +23,7 @@ function normalizeIdentity(value: string) {
 }
 
 export function readPersistedSession(): PersistedSession | null {
+  requireMock()
   try {
     const raw =
       globalThis.sessionStorage?.getItem(SESSION_KEY) ?? globalThis.localStorage?.getItem(SESSION_KEY)
@@ -42,6 +43,7 @@ export function readPersistedSession(): PersistedSession | null {
 }
 
 export function persistSession(session: PersistedSession, remember: boolean) {
+  requireMock()
   const payload = JSON.stringify(session)
   globalThis.sessionStorage?.removeItem(LOGGED_OUT_KEY)
   if (remember) {
@@ -54,6 +56,7 @@ export function persistSession(session: PersistedSession, remember: boolean) {
 }
 
 export function clearPersistedSession(markLoggedOut = true) {
+  requireMock()
   if (markLoggedOut) globalThis.sessionStorage?.setItem(LOGGED_OUT_KEY, '1')
   globalThis.sessionStorage?.removeItem(SESSION_KEY)
   globalThis.localStorage?.removeItem(SESSION_KEY)
@@ -153,6 +156,7 @@ export async function changePassword(
 }
 
 export async function requestPasswordReset(identity: string): Promise<string> {
+  requireMock()
   const key = normalizeIdentity(identity)
   if (!key) throw new Error('نام کاربری یا شماره موبایل خود را وارد کنید.')
   return 'درخواست بازیابی رمز عبور ثبت شد. لطفاً برای دریافت رمز جدید با مدیر سامانه هماهنگ کنید.'

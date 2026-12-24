@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { resolveVariance, type VarianceRow, type ReviewWorkspace } from '../../services/approvals'
+import type { VarianceRow, ReviewWorkspace } from '../../services/approvals'
+import { resolveVariance } from '../../services/adapters'
 import { useSupplyAction } from '../../composables/useSupplyAction'
 import { decisionLabels, type VarianceDecision } from '../../types/warehouse'
 import { faNumber, jalaliTime, fa } from '../../utils/persian'

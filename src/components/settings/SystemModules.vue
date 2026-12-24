@@ -5,7 +5,7 @@ import StatusBadge from '../ui/StatusBadge.vue'
 import BaseToggle from '../ui/BaseToggle.vue'
 import { useAuth } from '../../stores/auth'
 import { modules } from '../../services/permissions'
-import { setModuleEnabled } from '../../services/access'
+import { setModuleEnabled } from '../../services/adapters'
 import { useAction } from '../../composables/useAction'
 const auth = useAuth()
 const { run, pending } = useAction()

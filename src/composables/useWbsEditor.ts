@@ -1,7 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import type { MasterWbs } from './useMasterWbs'
 import type { MasterWbsDependency, WbsActivity, WbsChapter } from '../types/wbs'
-import { saveWbsItem, deleteWbsItem } from '../services/wbs'
+import { saveWbsItem, deleteWbsItem } from '../services/adapters'
 import { touches } from '../engines/wbsRules'
 
 interface Draft {

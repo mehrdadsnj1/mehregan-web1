@@ -1,7 +1,8 @@
 import { useDashboardTarget } from './useDashboardTarget'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
-import { openWarehouse, type StockAlert } from '../services/warehouse'
+import type { StockAlert } from '../services/warehouse'
+import { openWarehouse } from '../services/adapters'
 import { useAuth } from '../stores/auth'
 import { searchKey } from '../utils/persian'
 

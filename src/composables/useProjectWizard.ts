@@ -3,7 +3,7 @@ import { onBeforeRouteLeave } from 'vue-router'
 import { setCount, validateExecution, validateIdentity } from '../engines/projectWizard'
 import type { FloorGroup, UnitType } from '../types/project'
 import { syncCrews, unitCounts, validateBoq } from '../engines/boq'
-import { openSetup } from '../services/projects'
+import { openSetup } from '../services/adapters'
 import { useProject } from '../stores/project'
 import { useAuth } from '../stores/auth'
 import { useUi } from '../stores/ui'
@@ -13,16 +13,21 @@ export function useProjectWizard() {
   const auth = useAuth(),
     project = useProject(),
     ui = useUi()
-  const session = ref(openSetup(auth.actor))
-  const draft = computed(() => session.value.draft)
-  const wbs = computed(() => session.value.context.wbs)
-  const create = computed(() => session.value.create)
+  type Setup = Awaited<ReturnType<typeof openSetup>>
+  const session = ref<Setup>()
+  const loading = ref(false)
+  const ready = computed(() => !!session.value && !loading.value)
+  let request = 0
+  const draft = computed(() => session.value!.draft)
+  const wbs = computed(() => session.value!.context.wbs)
+  const create = computed(() => session.value!.create)
   const step = ref(1),
     failure = ref(''),
     published = ref(false)
-  const original = ref(JSON.stringify(draft.value))
-  const dirty = computed(() => original.value !== JSON.stringify(draft.value))
-  const { preview, busy, mutateAsync } = useProjectSchedule(session)
+  const original = ref('')
+  const dirty = computed(() => ready.value && original.value !== JSON.stringify(draft.value))
+  const { preview, busy: saving, mutateAsync } = useProjectSchedule(computed(() => session.value!))
+  const busy = computed(() => saving.value || loading.value)
   const editable = computed(
     () =>
       !busy.value &&
@@ -40,18 +45,34 @@ export function useProjectWizard() {
     }
   })
   function changeCount(group: FloorGroup, unit: UnitType, count: number) {
-    if (editable.value) setCount(group, unit, count, session.value.savedUnits)
+    if (editable.value) setCount(group, unit, count, session.value!.savedUnits)
   }
-  function load(fresh: boolean) {
-    session.value = openSetup(auth.actor, fresh)
-    original.value = JSON.stringify(draft.value)
-    step.value = 1
+  async function load(fresh: boolean) {
+    const current = ++request
+    loading.value = true
     failure.value = ''
-    published.value = false
+    try {
+      const next = await openSetup(auth.actor, fresh)
+      if (request !== current) return false
+      session.value = next
+      original.value = JSON.stringify(next.draft)
+      step.value = 1
+      published.value = false
+      return true
+    } catch (error) {
+      if (request === current) {
+        session.value = undefined
+        failure.value = projectError(error)
+      }
+      return false
+    } finally {
+      if (request === current) loading.value = false
+    }
   }
+  void load(false)
   function guard() {
     return (
-      !busy.value &&
+      !saving.value &&
       (!dirty.value || window.confirm('تغییرات پروژه ذخیره نشده است. از تغییرات صرف‌نظر می‌کنید؟'))
     )
   }
@@ -64,12 +85,12 @@ export function useProjectWizard() {
       event.returnValue = true
     }
   }
-  onBeforeRouteLeave(guard)
+  onBeforeRouteLeave(() => !auth.authenticated || guard())
   onMounted(() => {
     project.guardSwitch(() => {
       if (!guard()) return false
       // Changing role also navigates away. Confirm this discard just once.
-      original.value = JSON.stringify(draft.value)
+      if (ready.value) original.value = JSON.stringify(draft.value)
       return true
     })
     window.addEventListener('beforeunload', beforeUnload)
@@ -81,7 +102,8 @@ export function useProjectWizard() {
   watch(
     () => project.active?.id,
     () => {
-      if (auth.can('projects.read') && !busy.value && project.active?.id !== draft.value.id) load(false)
+      if (auth.can('projects.read') && !saving.value && project.active?.id !== session.value?.draft.id)
+        void load(false)
     },
   )
   watch(dirty, (value) => {
@@ -111,7 +133,7 @@ export function useProjectWizard() {
     try {
       const id = await mutateAsync()
       project.selected = id
-      load(false)
+      if (!(await load(false))) return
       step.value = 4
       published.value = true
       ui.notify('پروژه و زمان‌بندی با موفقیت ثبت شد.')
@@ -121,6 +143,8 @@ export function useProjectWizard() {
   }
   return {
     auth,
+    ready,
+    retry: () => load(false),
     draft,
     wbs,
     step,
