@@ -78,9 +78,9 @@ function varianceLabel(row: StatementRow) {
           >
             <td class="p-3 align-top">
               <div class="font-semibold text-ink">{{ row.activityName }}</div>
-              <div class="text-xs text-muted">{{ row.placeLabel }} · {{ row.contractorName }}</div>
+              <div class="text-xs text-muted">{{ fa(row.placeLabel) }} · {{ row.contractorName }}</div>
               <div class="mt-1 flex flex-wrap gap-1">
-                <StatusBadge variant="neutral">{{ row.wbsCode }}</StatusBadge>
+                <StatusBadge variant="neutral">{{ fa(row.wbsCode) }}</StatusBadge>
                 <StatusBadge v-if="row.linkedDeductions.length" variant="danger">
                   {{ fa(row.linkedDeductions.length) }} کسر مصالح
                 </StatusBadge>
@@ -198,7 +198,7 @@ function varianceLabel(row: StatementRow) {
         <div class="flex items-start justify-between gap-2">
           <div>
             <div class="font-bold text-ink">{{ row.activityName }}</div>
-            <div class="text-xs text-muted">{{ row.placeLabel }} · {{ row.contractorName }}</div>
+            <div class="text-xs text-muted">{{ fa(row.placeLabel) }} · {{ row.contractorName }}</div>
           </div>
           <StatusBadge :variant="badgeMeta[row.stage].variant">{{ badgeMeta[row.stage].label }}</StatusBadge>
         </div>

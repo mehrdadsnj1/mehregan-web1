@@ -77,7 +77,7 @@ const tabs: { key: StageFilter; label: string }[] = [
       <BaseSelect
         v-model="floorId"
         label="طبقه"
-        :options="[{ value: '', label: 'همه طبقات' }, ...floors.map((f) => ({ value: f.id, label: f.label }))]"
+        :options="[{ value: '', label: 'همه طبقات' }, ...floors.map((f) => ({ value: f.id, label: fa(f.label) }))]"
       />
       <BaseSelect
         v-model="specialty"

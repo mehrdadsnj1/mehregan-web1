@@ -1,3 +1,4 @@
+import { demoSwitcherEnabled } from '../demoSwitcher'
 import { inspect, transaction } from './mockDb'
 import { latinDigits } from '../utils/persian'
 import { hashPassword, verifyPassword } from '../utils/password'
@@ -56,7 +57,7 @@ export function clearPersistedSession(markLoggedOut = true) {
   if (markLoggedOut) globalThis.sessionStorage?.setItem(LOGGED_OUT_KEY, '1')
   globalThis.sessionStorage?.removeItem(SESSION_KEY)
   globalThis.localStorage?.removeItem(SESSION_KEY)
-  if (import.meta.env.DEV) {
+  if (demoSwitcherEnabled) {
     globalThis.sessionStorage?.removeItem('mehregan.demoRole')
     globalThis.sessionStorage?.removeItem('mehregan.demoUser')
   }

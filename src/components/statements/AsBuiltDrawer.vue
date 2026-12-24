@@ -22,7 +22,7 @@ const props = defineProps<{
 const emit = defineEmits<{ save: [input: AsBuiltInput] }>()
 
 const volumeValue = ref(0)
-const measuredDate = ref<JalaliDate>('1405/1/26')
+const measuredDate = ref('')
 const sheetNumber = ref('')
 const drawingUrl = ref('')
 const remarks = ref('')
@@ -33,7 +33,7 @@ watch(
     if (!row) return
     const s = row.statement
     volumeValue.value = s.status !== 'virtual' ? s.actual.volume.value : s.virtual.volume.value
-    measuredDate.value = (s.status !== 'virtual' && s.actual.measuredDate) || props.today
+    measuredDate.value = fa((s.status !== 'virtual' && s.actual.measuredDate) || props.today)
     sheetNumber.value = (s.status !== 'virtual' && s.actual.sheetNumber) || ''
     drawingUrl.value = (s.status !== 'virtual' && s.actual.asBuiltDrawingUrl) || ''
     remarks.value = (s.status !== 'virtual' && s.actual.remarks) || ''
@@ -78,7 +78,7 @@ function submit() {
             <Lock :size="12" /> قفل‌شده
           </StatusBadge>
         </div>
-        <span class="text-muted">{{ row.placeLabel }} · {{ row.contractorName }} ({{ row.specialty }})</span>
+        <span class="text-muted">{{ fa(row.placeLabel) }} · {{ row.contractorName }} ({{ row.specialty }})</span>
         <div class="mt-1 flex flex-wrap justify-between gap-2 border-t pt-2 tabular-nums">
           <span>حجم مجازی: <strong>{{ faNumber(row.statement.virtual.volume.value) }} {{ row.statement.virtual.volume.unit }}</strong></span>
           <span>مبلغ مجازی: <strong>{{ faRial(row.statement.virtual.amountRial) }}</strong></span>
@@ -90,7 +90,7 @@ function submit() {
           <span class="text-xs text-muted">مقدار برداشت واقعی ({{ row.statement.virtual.volume.unit }})</span>
           <BaseNumber v-model="volumeValue" label="مقدار برداشت واقعی" />
         </div>
-        <BaseInput v-model="measuredDate" label="تاریخ برداشت (شمسی)" placeholder="1405/1/26" dir="ltr" />
+        <BaseInput v-model="measuredDate" label="تاریخ برداشت (شمسی)" placeholder="۱۴۰۵/۱/۲۶" dir="ltr" />
         <BaseInput v-model="sheetNumber" label="شماره برگه برداشت / صورت‌جلسه" placeholder="مثلاً AB-1405-01" />
         <BaseInput v-model="drawingUrl" label="مرجع نقشه As-Built (اختیاری)" placeholder="/demo/as-built/01" dir="ltr" />
         <label class="grid gap-1 text-xs text-muted">

@@ -1,3 +1,4 @@
+import { demoSwitcherEnabled } from '../demoSwitcher'
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useQueryClient } from '@tanstack/vue-query'
@@ -27,8 +28,8 @@ export const useAuth = defineStore('auth', () => {
   const { data: disabled } = useDomain('disabledModules')
 
   const saved = readPersistedSession()
-  const devRole = import.meta.env.DEV && globalThis.sessionStorage?.getItem('mehregan.demoRole')
-  const devUser = import.meta.env.DEV && globalThis.sessionStorage?.getItem('mehregan.demoUser')
+  const devRole = demoSwitcherEnabled && globalThis.sessionStorage?.getItem('mehregan.demoRole')
+  const devUser = demoSwitcherEnabled && globalThis.sessionStorage?.getItem('mehregan.demoUser')
   const loggedOutFlag = globalThis.sessionStorage?.getItem(LOGGED_OUT_KEY) === '1'
 
   const authenticated = ref(
@@ -69,7 +70,7 @@ export const useAuth = defineStore('auth', () => {
     activeRole.value = id
     userId.value = nextUserId
     globalThis.sessionStorage?.removeItem(LOGGED_OUT_KEY)
-    if (import.meta.env.DEV) {
+    if (demoSwitcherEnabled) {
       globalThis.sessionStorage?.setItem('mehregan.demoRole', id)
       globalThis.sessionStorage?.setItem('mehregan.demoUser', userId.value)
     }
@@ -81,7 +82,7 @@ export const useAuth = defineStore('auth', () => {
     authenticated.value = true
     activeRole.value = result.role
     userId.value = result.userId
-    if (import.meta.env.DEV) {
+    if (demoSwitcherEnabled) {
       globalThis.sessionStorage?.removeItem('mehregan.demoRole')
       globalThis.sessionStorage?.removeItem('mehregan.demoUser')
     }

@@ -118,7 +118,9 @@ export function syncTabs() {
   if (typeof BroadcastChannel !== 'undefined') {
     channel = new BroadcastChannel(key)
     channel.onmessage = refresh
-  } else window.addEventListener('storage', onStorage)
+  }
+  // A broadcast can arrive before the receiving tab sees the new localStorage value.
+  window.addEventListener('storage', onStorage)
   return () => {
     channel?.close()
     channel = undefined

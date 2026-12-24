@@ -57,13 +57,14 @@ describe('Step 3.8 — Contractor Virtual vs. Actual Statements & Reconciliation
       statementId: virtualRow.statement.id,
       revision: virtualRow.statement.revision ?? 0,
       volumeValue: measuredVol,
-      measuredDate: '1405/1/26',
+      measuredDate: '۱۴۰۵/۱/۲۶',
       sheetNumber: 'AB-1405-02',
       remarks: 'برداشت میدانی دیوارکشی واحد ۱B',
     })
 
     expect(updated.status).toBe('actual')
     expect(updated.revision).toBe(1)
+    expect(updated).toMatchObject({ actual: { measuredDate: '1405/1/26' } })
 
     const refreshed = openStatements(asRole('technicalOffice'))
     const row = refreshed.rows.find((r) => r.statement.id === virtualRow.statement.id)!

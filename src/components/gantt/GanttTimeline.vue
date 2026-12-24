@@ -140,6 +140,7 @@ function color(a: Activity) {
               :data-changed="b.row.changed || undefined"
               tabindex="0"
               :aria-label="b.row.label"
+              :aria-description="'پیشرفت ' + fa(b.row.task.progressPercent) + '٪'"
               :class="color(b.row)"
               @click="$emit('select', b.row.id)"
               @keydown.enter="$emit('select', b.row.id)"

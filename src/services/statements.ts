@@ -1,5 +1,6 @@
 import { Decimal } from 'decimal.js'
 import { isValidJalaaliDate } from 'jalaali-js'
+import { latinDigits } from '../utils/persian'
 import {
   compareStatementLine,
   computeStatementMetrics,
@@ -225,7 +226,7 @@ export interface AsBuiltInput {
   statementId: string
   revision: number
   volumeValue: number
-  measuredDate: JalaliDate
+  measuredDate: string
   sheetNumber: string
   asBuiltDrawingUrl?: string
   remarks?: string
@@ -247,7 +248,7 @@ export function recordAsBuilt(actor: Actor, input: AsBuiltInput) {
       throw new Error('این ردیف تغییر کرده است. لطفاً صفحه را بازخوانی کنید.')
     if (!Number.isFinite(input.volumeValue) || input.volumeValue < 0)
       throw new Error('مقدار برداشت واقعی باید عدد غیرمنفی معتبر باشد.')
-    const measuredDate = input.measuredDate.trim()
+    const measuredDate = latinDigits(input.measuredDate.trim())
     if (!validJalali(measuredDate)) throw new Error('تاریخ برداشت شمسی معتبر نیست.')
     const sheetNumber = input.sheetNumber.trim()
     const drawingUrl =

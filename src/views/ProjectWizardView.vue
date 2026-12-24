@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { demoSwitcherEnabled } from '../demoSwitcher'
 import { ArrowLeft, ArrowRight, Building2, Check, Layers3, Plus } from 'lucide-vue-next'
 import { useProjectWizard } from '../composables/useProjectWizard'
 import { fa } from '../utils/persian'
@@ -26,13 +27,12 @@ const {
   mode,
   publish,
 } = wizard
-const dev = import.meta.env.DEV
 </script>
 <template>
   <div
     v-if="auth.can('projects.read')"
     class="mx-auto grid min-w-0 max-w-[1440px] grid-cols-1 gap-5 tabular-nums"
-    :class="{ 'pb-16': dev }"
+    :class="{ 'pb-16': demoSwitcherEnabled }"
   >
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex min-w-0 flex-wrap items-center gap-3">
@@ -69,7 +69,7 @@ const dev = import.meta.env.DEV
     <SchedulePreviewStep v-else :wizard="wizard" />
     <footer
       class="sticky z-10 rounded-lg border bg-card p-3 shadow-[0_4px_16px_rgba(30,45,32,0.08)] md:p-4"
-      :class="dev ? 'bottom-16' : 'bottom-3'"
+      :class="demoSwitcherEnabled ? 'bottom-16' : 'bottom-3'"
     >
       <p v-if="failure" role="alert" class="mb-3 text-sm text-danger">{{ failure }}</p>
       <div class="flex flex-wrap items-center justify-between gap-3">

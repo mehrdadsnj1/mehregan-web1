@@ -35,7 +35,7 @@
 - [x] Step 3.6: Site Supervisor Daily Workspace & Warehouse Lock (Screen 2)
 - [x] Step 3.7: Approval Queue & Material Variance Audit (Screen 7)
 - [x] Step 3.8: Virtual vs. Actual Contractor Billing (Screen 9)
-- [ ] Step 3.9: Project Manager Executive Dashboard (Screen 1)
+- [x] Step 3.9: Project Manager Executive Dashboard (Screen 1)
 
 ## Key Created Files & Architectural Notes
 ### Step 2.1 — Application foundation
@@ -165,3 +165,29 @@
 - Updated `.github/workflows/ci.yml` with `pages: write` / `id-token: write` permissions, `VITE_BASE_PATH: /${{ github.event.repository.name }}/` build env, `dist/404.html` SPA fallback copy, `actions/upload-pages-artifact@v3`, and a `deploy` job using `actions/deploy-pages@v4` on `master`/`main` pushes and `workflow_dispatch` (skipped for pull requests).
 - Updated `vite.config.ts` to read `base: process.env.VITE_BASE_PATH ?? '/'` so local dev keeps `/` while GitHub Pages serves cleanly from `/mehregan-web1/`.
 - Updated `src/layouts/components/AppSidebar.vue` to resolve `brand/fallback.svg` via `import.meta.env.BASE_URL` instead of a root-relative path.
+
+### Step 3.9 — Project Manager executive dashboard
+
+- Reconciled the checklist with the existing `/dashboard` implementation in `src/views/DashboardView.vue`, `src/components/dashboard/`, `src/types/dashboard.ts`, `src/engines/dashboardMetrics.ts`, `src/services/dashboard.ts`, `src/composables/{useDashboard,useDashboardTarget}.ts` and `tests/dashboard.test.ts`.
+- Verified that Stage 3 approval updates the open dashboard's weighted progress from ۱٫۴٪ to ۲٫۸٪. The statement scenario shows a ۱٬۰۰۰٬۰۰۰ ریال deduction and ۱۱۵٬۴۰۰٬۰۰۰ ریال project net payable. The Gantt and statement drill-down links open their corresponding workspaces.
+
+## Phase 4 — End-to-end verification, production hardening and demo polish
+
+- [x] **Playwright infrastructure.** Added `playwright.config.ts`, `basePath.ts`, `e2e/fixtures.ts` and `e2e/helpers/{auth,assertions,demo}.ts`. Updated `package.json`, `package-lock.json`, `tsconfig.json`, `.gitignore` and `vite.config.ts`. The E2E command builds and manages two previews, prefers a local Chromium browser, and shares the Vite base path. Fresh browser contexts isolate tests. Tab-local logins let operators work on the same demo database. Errors, console warnings, failed responses and requests outside the application base fail verification.
+- [x] **Operational workflows.** Added `e2e/{auth-rbac-backup,warehouse-procurement,approval-billing-dashboard,responsive-rtl,demo}.spec.ts`. Covered eight roles, invalid login, selective JSON restore, procurement, the warehouse lock, return and resubmission, final approval, live Gantt progress, material deductions, Persian As-Built input, statement locking, three-sheet XLSX validation, WBS workbook import preview and dashboard updates. Verified RTL layout, mobile drawer navigation and page width at 1440×900 and 390×844.
+- [x] **Inventory isolation and live updates.** The fixture clears gypsum-panel stock and the existing panel shipment in its own browser context. A single linked receipt adds 15 panels. The open supervisor form for unit 3A stays locked until checkout against the matching task. The seed data is unchanged. Updated `src/services/mockDb.ts` to listen for storage events alongside BroadcastChannel after a stale cross-tab referral surfaced during verification.
+- [x] **Production and demo builds.** Added `src/demoSwitcher.ts`. Updated `src/layouts/AppLayout.vue`, `src/stores/auth.ts`, `src/services/auth.ts` and `src/views/ProjectWizardView.vue`. Production excludes both developer controls. The optional hosted switcher supports role changes, reload and logout. Quick login stays development-only. Local Vazirmatn, icons and `public/brand/fallback.svg` require no CDN.
+- [x] **Bundle and UI polish.** Vite 8 uses Rolldown code splitting for Vue and lazy ExcelJS. The production XLSX adapter uses the bare ExcelJS modules with browser shims and excludes unused Node file, CSV and worksheet-protection paths. The size warning threshold is unchanged. Updated `src/components/gantt/GanttTimeline.vue` with accessible progress, and `src/components/statements/{AsBuiltDrawer,DeductionsPanel,ReconciliationTable,StatementToolbar}.vue`, `src/services/statements.ts` and `tests/statements.test.ts` for Persian numbers and validated Jalali date normalization.
+- [x] **Runbook.** Created `README.md` with installation, demo roles, handoff steps, commands, build modes and Pages guidance.
+
+### Phase 4 verification — 2026-12-24
+
+| Gate | Result |
+| --- | --- |
+| `npx vue-tsc --noEmit` | Passed, zero errors |
+| `npx vitest run` | 199 tests passed in 18 files |
+| `npm run build` | Passed without Vite warnings. Entry JS 24.29 kB, Vue vendor 145.14 kB, lazy ExcelJS chunks 204.72 and 213.93 kB |
+| `npm run test:e2e` | 17 passed at `/`, including the opt-in demo build |
+| `VITE_BASE_PATH=/mehregan-web1/ npm run test:e2e` | 17 passed after a clean offline npm install with no prior build output. Both preview ports were released |
+
+Chromium checks used the installed Google Chrome binary. No external asset requests, HTTP errors, uncaught runtime errors, browser console warnings or page-level overflow were observed in the tested flows. The Pages path was verified using local Vite preview. A clean npm install still reports upstream deprecations including `lucide-vue-next` and an npm notice about the `vue-demi` postinstall script.

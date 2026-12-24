@@ -59,7 +59,7 @@ function submit(row: DeductionRow) {
           <div class="flex flex-wrap items-center gap-2">
             <strong class="text-sm text-ink">{{ row.activityName }} — {{ row.materialName }}</strong>
             <StatusBadge variant="neutral">{{ row.contractorName }}</StatusBadge>
-            <StatusBadge variant="neutral">{{ row.placeLabel }}</StatusBadge>
+            <StatusBadge variant="neutral">{{ fa(row.placeLabel) }}</StatusBadge>
             <StatusBadge v-if="row.isLocked" variant="success">
               <Lock :size="12" /> قفل‌شده در صورت‌وضعیت نهایی
             </StatusBadge>
