@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { uuid } from '../../utils/crypto'
 import { ref, computed } from 'vue'
 import BaseModal from '../ui/BaseModal.vue'
 import BaseButton from '../ui/BaseButton.vue'
@@ -39,7 +40,7 @@ async function submit() {
   if (isGroup) {
     const item: WbsChapter = {
       ...shared,
-      id: props.chapter?.id ?? crypto.randomUUID(),
+      id: props.chapter?.id ?? uuid(),
       kind: 'group',
       parentId: null,
       discipline: discipline.value,
@@ -50,7 +51,7 @@ async function submit() {
   } else {
     emit('activity', {
       ...shared,
-      id: crypto.randomUUID(),
+      id: uuid(),
       kind: 'activity',
       parentId: parent.value,
       unit: 'مترمربع',

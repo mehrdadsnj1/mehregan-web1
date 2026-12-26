@@ -2,10 +2,14 @@ import { Decimal } from 'decimal.js'
 import type { DailyReport, DailyTaskLog, ReportReview } from '../types/dailyReport'
 import type { JalaliDate, Project, ProjectTask, TaskLocation } from '../types/project'
 import type { WarehouseTransaction } from '../types/warehouse'
+import type { MasterWbsItem, WbsActivity } from '../types/wbs'
 import { anchor } from './projectWizard'
 import { checkoutBalances, validateCheckout, type Ledger } from './warehouseRules'
-import { floorLabel, projectFloors } from './ganttLayout'
+import { locationLookup, placeLabel, projectFloors, samePlace } from './taskLocations'
+import { isActivity } from './wbsRules'
 import { fa } from '../utils/persian'
+
+export { samePlace } from './taskLocations'
 
 export const photoLimit = 4
 export const stages = {
@@ -19,26 +23,47 @@ export const editable = (review: ReportReview) => review.status === 'draft' || r
 export const byDay = (date: JalaliDate) => Date.parse(anchor(date).iso)
 export const weekday = (date: JalaliDate) =>
   new Intl.DateTimeFormat('fa-IR', { weekday: 'long', timeZone: 'UTC' }).format(byDay(date))
-export const samePlace = (a: TaskLocation, b: TaskLocation) =>
-  a.floorId === b.floorId && a.unitId === b.unitId && a.spaceId === b.spaceId
 
-export function places(project: Project) {
+type ActivityChoice = Pick<WbsActivity, 'id' | 'name' | 'unit' | 'specialty'>
+export interface Place extends TaskLocation {
+  floor: string
+  unit: string
+  space: string
+  label: string
+  activities?: ActivityChoice[]
+}
+
+export function places(project: Project, wbs?: MasterWbsItem[]): Place[] {
+  const locate = locationLookup(project)
+  const items = new Map(
+    wbs?.filter(isActivity).map(({ id, name, unit, specialty }) =>
+      [id, { id, name, unit, specialty }] as const,
+    ),
+  )
+  const types = new Map(project.unitTypes.map((t) => [
+    t.id,
+    t.spaces.map((s) => ({
+      spaceId: s.id,
+      ...(wbs && { activities: s.wbsItemIds.flatMap((id) => items.get(id) ?? []) }),
+    })),
+  ]))
   return projectFloors(project).flatMap((f) =>
     f.units.flatMap((u) => {
-      const type = project.unitTypes.find((t) => t.id === u.unitTypeId)
-      return (type?.spaces ?? []).map((s) => ({
-        floorId: f.id,
-        unitId: u.id,
-        spaceId: s.id,
-        floor: floorLabel(f),
-        unit: fa(u.label),
-        space: fa(s.name + ' ' + s.number),
-        label: fa([floorLabel(f), u.label, s.name + ' ' + s.number].join(' · ')),
-      }))
+      const spaces = types.get(u.unitTypeId) ?? []
+      return spaces.map((space) => {
+        const location = { floorId: f.id, unitId: u.id, ...space }
+        return { ...location, ...locate(location) }
+      })
     }),
   )
 }
-export type Place = ReturnType<typeof places>[number]
+
+export function activityPlace(places: Place[], location: TaskLocation, spaceName?: string) {
+  const place = places.find((p) => samePlace(p, location))
+  if (!spaceName?.trim()) return place?.label ?? fa(location.unitId)
+  return placeLabel(place?.floor ?? location.floorId, place?.unit ?? location.unitId, spaceName)
+}
+
 export interface ReportContext {
   projectId: string
   tasks: { task: ProjectTask; start: JalaliDate; end: JalaliDate; trade: string; contractor: string }[]
@@ -47,6 +72,33 @@ export interface ReportContext {
   transactions: WarehouseTransaction[]
   reports: DailyReport[]
 }
+
+export function extraActivities(ctx: Pick<ReportContext, 'tasks' | 'places'>, location: TaskLocation) {
+  const place = ctx.places.find((p) => samePlace(p, location))
+  if (!place) return []
+  if (place.activities) return place.activities
+  // Earlier API responses only carry scheduled activities.
+  return ctx.tasks.flatMap(({ task, trade }) =>
+    task.source === 'wbs' && samePlace(task.location, location)
+      ? [{ id: task.wbsItemId, name: task.name, specialty: trade, unit: task.volume.unit }]
+      : [],
+  )
+}
+
+export function futureActivities(tasks: ReportContext['tasks'], report: DailyReport, location: TaskLocation) {
+  const logged = new Set(report.taskLogs.map((log) => log.taskId))
+  const today = byDay(report.date)
+  return tasks
+    .filter(
+      ({ task, start }) =>
+        samePlace(task.location, location) &&
+        byDay(start) > today &&
+        task.progressPercent < 100 &&
+        !logged.has(task.id),
+    )
+    .map(({ task, start }) => ({ value: task.id, label: fa(task.name + ' · ' + start) }))
+}
+
 export function reportDocuments(transactions: WarehouseTransaction[], report: DailyReport) {
   const through = byDay(report.date)
   return transactions.filter((t) => {
@@ -151,6 +203,11 @@ function unique(ids: string[]) {
 }
 function validateLog(ctx: ReportContext, log: DailyTaskLog, date: JalaliDate, submit: boolean) {
   const task = ctx.tasks.find((r) => r.task.id === log.taskId)?.task
+  if (log.wbsItemId !== undefined) {
+    const activity = extraActivities(ctx, log.location).find((a) => a.id === log.wbsItemId)
+    if (task || !isUnplanned(log) || !activity || activity.unit !== log.quantity.unit)
+      throw new Error('فعالیت مازاد یا واحد آن با فعالیت‌های انتخابی این فضا سازگار نیست.')
+  }
   if (!task && (!isUnplanned(log) || !log.title?.trim())) throw new Error('عنوان یا شناسه فعالیت معتبر نیست.')
   if (log.source === 'extra' && !log.justification?.trim()) throw new Error('علت فعالیت مازاد را وارد کنید.')
   if (

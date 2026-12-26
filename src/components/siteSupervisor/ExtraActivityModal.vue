@@ -3,8 +3,7 @@ import { computed, ref } from 'vue'
 import type { DailyReport, DailyTaskLog } from '../../types/dailyReport'
 import type { DailyWorkspace } from '../../services/dailyReports'
 import { blankLog, copyForm } from '../../composables/useSiteSupervisor'
-import { byDay, samePlace } from '../../engines/dailyReportRules'
-import { fa } from '../../utils/persian'
+import { futureActivities } from '../../engines/dailyReportRules'
 import BaseModal from '../ui/BaseModal.vue'
 import BaseTabs from '../ui/BaseTabs.vue'
 import BaseSelect from '../ui/BaseSelect.vue'
@@ -22,17 +21,7 @@ const emit = defineEmits<{ save: [draft: DailyReport, submit: boolean]; close: [
 const kind = ref('new'),
   place = ref({ floorId: '', unitId: '', spaceId: '' }),
   selected = ref<DailyTaskLog>()
-const choices = computed(() =>
-  props.data.tasks
-    .filter(
-      (r) =>
-        samePlace(r.task.location, place.value) &&
-        byDay(r.start) > byDay(props.draft.date) &&
-        r.task.progressPercent < 100 &&
-        !props.draft.taskLogs.some((l) => l.taskId === r.task.id),
-    )
-    .map((r) => ({ value: r.task.id, label: fa(r.task.name + ' · ' + r.start) })),
-)
+const choices = computed(() => futureActivities(props.data.tasks, props.draft, place.value))
 const locked = computed(() =>
   props.draft.media.some(
     (m) => m.taskId === props.log.taskId || (selected.value && m.taskId === selected.value.taskId),
@@ -59,8 +48,9 @@ function choose(id = '') {
         <BaseSelect
           :model-value="selected?.taskId ?? ''"
           label="فعالیت آتی"
+          :disabled="!choices.length"
           :options="[
-            { value: '', label: choices.length ? 'انتخاب فعالیت' : 'فعالیتی در این محل یافت نشد' },
+            { value: '', label: !place.spaceId || choices.length ? 'انتخاب فعالیت' : 'فعالیتی در این محل یافت نشد' },
             ...choices,
           ]"
           @update:model-value="choose"

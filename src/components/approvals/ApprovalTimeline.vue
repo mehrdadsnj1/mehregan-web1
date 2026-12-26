@@ -9,7 +9,7 @@ const props = defineProps<{ report: DailyReport; people: ReviewWorkspace['people
 const name = (id: string) => props.people.find((p) => p.value === id)?.label ?? id
 const steps = computed(() => {
   const { review, returns } = props.report
-  const returned = review.status === 'returned' ? returns?.at(-1) : undefined
+  const returned = review.status === 'returned' ? returns?.[returns.length - 1] : undefined
   const approvals = returned?.approvals ?? review.approvals
   return ['سرپرست کارگاه', 'مدیر اجرایی', 'کنترل پروژه'].map((role, i) => {
     const signed = approvals[i]

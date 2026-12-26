@@ -1,3 +1,4 @@
+import { cloneData, openChannel } from '../utils/browser'
 import { isApi } from './config'
 import { migrateReportLinks } from './reportMigration'
 import { projectInventory } from './planning'
@@ -5,6 +6,7 @@ import { migrateWarehouse } from '../engines/procurementRules'
 import { seedData, type DemoData } from './seedData'
 import { migrateWbs } from '../engines/wbsRules'
 import { home } from '../types/rbac'
+import { setupVersion } from '../types/project'
 import type { Snapshot } from '../types/backup'
 import { builtIn, normalizeRole, permissionCatalog } from './permissions'
 import {
@@ -18,13 +20,17 @@ import {
 import { migrateProjects } from '../engines/projectWizard'
 
 const key = 'mehregan.demo.v1'
-export type Database = DemoData & { snapshots: Snapshot[]; setupVersion: number }
+export type Database = DemoData & {
+  snapshots: Snapshot[]
+  setupVersion: number
+  setupReplays?: { scope: string; fingerprint: string; projectId: string }[]
+}
 function fresh(): Database {
   const data = seedData()
   migrateProjects(data)
   migrateWarehouse(data)
   migrateUsers(data.users)
-  return { ...data, snapshots: [], setupVersion: 7 }
+  return { ...data, snapshots: [], setupVersion }
 }
 function load(): Database {
   try {
@@ -79,6 +85,7 @@ function load(): Database {
         )
         if (data.wbs) migrateWbs(data.wbs)
         migrateProjects(data)
+        if (data.setupVersion < setupVersion) data.setupVersion = setupVersion
         migrateWarehouse(data)
         data.permissions = permissionCatalog()
         data.disabledModules ??= []
@@ -108,7 +115,7 @@ export function subscribe(listener: Listener) {
 function publish(next: Database) {
   const keys = (Object.keys(next) as (keyof Database)[]).filter(
     (k): k is keyof DemoData =>
-      k !== 'snapshots' && k !== 'setupVersion' && JSON.stringify(state[k]) !== JSON.stringify(next[k]),
+      k !== 'snapshots' && k !== 'setupVersion' && k !== 'setupReplays' && JSON.stringify(state[k]) !== JSON.stringify(next[k]),
   )
   state = next
   for (const listener of subscribers) listener(next, keys)
@@ -122,10 +129,8 @@ export function syncTabs() {
   function onStorage(e: StorageEvent) {
     if (e.key === key) refresh()
   }
-  if (typeof BroadcastChannel !== 'undefined') {
-    channel = new BroadcastChannel(key)
-    channel.onmessage = refresh
-  }
+  channel = openChannel(key)
+  if (channel) channel.onmessage = refresh
   // A broadcast can arrive before the receiving tab sees the new localStorage value.
   window.addEventListener('storage', onStorage)
   return () => {
@@ -159,13 +164,13 @@ function commit(next: Database, retainingNewSnapshot = false) {
 }
 export function inspect() {
   requireMock()
-  return structuredClone(state)
+  return cloneData(state)
 }
 export function transaction<T>(change: (draft: Database) => T) {
   const draft = inspect()
   const result = change(draft)
   commit(draft, draft.snapshots.length > state.snapshots.length)
-  return structuredClone(result)
+  return cloneData(result)
 }
 // A competing tab can commit before its BroadcastChannel notification arrives.
 export async function reviewTransaction<T>(change: (draft: Database) => T) {
@@ -183,7 +188,7 @@ export async function resetDemoData() {
 }
 export async function read<K extends keyof DemoData>(domain: K): Promise<DemoData[K]> {
   requireMock()
-  return structuredClone(state[domain])
+  return cloneData(state[domain])
 }
 export async function save<
   K extends Exclude<

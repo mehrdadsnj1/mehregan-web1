@@ -2,13 +2,10 @@
 import { defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Lock, LogIn, User } from 'lucide-vue-next'
-import BaseModal from '../components/ui/BaseModal.vue'
-import BaseButton from '../components/ui/BaseButton.vue'
-import BaseInput from '../components/ui/BaseInput.vue'
+import PasswordResetModal from '../components/login/PasswordResetModal.vue'
 import ArchitecturalBackground from '../components/login/ArchitecturalBackground.vue'
 import ForcePasswordChangeCard from '../components/login/ForcePasswordChangeCard.vue'
 import { useAuth } from '../stores/auth'
-import { requestPasswordReset } from '../services/adapters'
 
 const DevQuickLogin = import.meta.env.VITE_DATA_SOURCE !== 'api' && import.meta.env.DEV
   ? defineAsyncComponent(() => import('../components/login/DevQuickLogin.vue'))
@@ -28,31 +25,6 @@ const succeeded = ref(false)
 const lastPassword = ref('')
 
 const forgotOpen = ref(false)
-const forgotIdentity = ref('')
-const forgotMessage = ref('')
-const forgotError = ref('')
-const forgotPending = ref(false)
-
-function openForgot() {
-  forgotIdentity.value = identity.value
-  forgotMessage.value = ''
-  forgotError.value = ''
-  forgotOpen.value = true
-}
-
-async function submitForgot() {
-  forgotError.value = ''
-  forgotMessage.value = ''
-  forgotPending.value = true
-  try {
-    forgotMessage.value = await requestPasswordReset(forgotIdentity.value)
-  } catch (err) {
-    forgotError.value = err instanceof Error ? err.message : 'خطا در ثبت درخواست بازیابی.'
-  } finally {
-    forgotPending.value = false
-  }
-}
-
 async function navigateAfterAuth() {
   const target = auth.resolveSafeRedirect(route.query.redirect)
   await router.replace(target)
@@ -187,7 +159,7 @@ async function handleDevQuickLogin(payload: { username: string; password: string
               <button
                 type="button"
                 class="rounded text-xs font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                @click="openForgot"
+                @click="forgotOpen = true"
               >
                 فراموشی رمز عبور؟
               </button>
@@ -256,37 +228,6 @@ async function handleDevQuickLogin(payload: { username: string; password: string
       سامانه کنترل پروژه مهرگان • ۱۴۰۵
     </p>
 
-    <BaseModal v-model="forgotOpen" title="بازیابی رمز عبور">
-      <form class="flex flex-col gap-4" novalidate @submit.prevent="submitForgot">
-        <p class="text-sm text-muted">
-          نام کاربری یا شماره موبایل ثبت‌شده خود را وارد کنید تا درخواست بازیابی برای مدیر سامانه ارسال شود.
-        </p>
-        <BaseInput
-          v-model="forgotIdentity"
-          label="نام کاربری یا شماره موبایل"
-          dir="ltr"
-          class="text-end tabular-nums"
-          placeholder="09123456789"
-        />
-        <p
-          v-if="forgotMessage"
-          role="status"
-          class="rounded-md border border-success/20 bg-success/10 p-3 text-xs font-medium text-success"
-        >
-          {{ forgotMessage }}
-        </p>
-        <p
-          v-else-if="forgotError"
-          role="alert"
-          class="rounded-md border border-danger/20 bg-danger/10 p-3 text-xs font-medium text-danger"
-        >
-          {{ forgotError }}
-        </p>
-        <div class="flex justify-end gap-2">
-          <BaseButton variant="ghost" @click="forgotOpen = false">بستن</BaseButton>
-          <BaseButton type="submit" :disabled="forgotPending">ثبت درخواست</BaseButton>
-        </div>
-      </form>
-    </BaseModal>
+    <PasswordResetModal v-model="forgotOpen" :identity="identity" />
   </main>
 </template>

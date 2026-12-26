@@ -1,8 +1,9 @@
+import { uuid } from '../utils/crypto'
 import { computed, ref, watch } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import type { DailyReport, DailyTaskLog } from '../types/dailyReport'
 import type { JalaliDate, TaskLocation } from '../types/project'
-import { byDay, editable, inspectActivity, isUnplanned, samePlace } from '../engines/dailyReportRules'
+import { activityPlace, byDay, editable, inspectActivity, isUnplanned } from '../engines/dailyReportRules'
 import { newReport, type DailyWorkspace } from '../services/dailyReports'
 import { openDailyReports, saveDraft, submitReport } from '../services/adapters'
 import { useAuth } from '../stores/auth'
@@ -48,7 +49,6 @@ function activities(data: DailyWorkspace, report: DailyReport) {
   return rows
     .map((log) => {
       const row = data.tasks.find((r) => r.task.id === log.taskId)
-      const place = data.places.find((p) => samePlace(p, log.location))
       const state = inspectActivity(context, log, report.date, report.review.status === 'approved')
       const recorded = logs.has(log.taskId)
       const done =
@@ -64,7 +64,7 @@ function activities(data: DailyWorkspace, report: DailyReport) {
         log,
         state,
         recorded,
-        place: place?.label ?? log.location.unitId,
+        place: activityPlace(data.places, log.location, row?.task.spaceName),
         title: row?.task.name ?? log.title ?? log.description,
         done: !!done,
         ordered,
@@ -166,9 +166,9 @@ export function useSiteSupervisor() {
     const log = row
       ? copyForm(row.log)
       : kind === 'extra'
-        ? blankLog(data.value, 'extra:' + crypto.randomUUID(), { floorId: '', unitId: '', spaceId: '' })
+        ? blankLog(data.value, 'extra:' + uuid(), { floorId: '', unitId: '', spaceId: '' })
         : undefined
-    if (log && !log.id) log.id = crypto.randomUUID()
+    if (log && !log.id) log.id = uuid()
     editor.value = { kind, draft, ...(log && { log }) }
   }
   async function save(draft: DailyReport, submit = false) {

@@ -36,6 +36,7 @@ export interface DailyTaskLog {
   id: string
   taskId: string
   source: 'workOrder' | 'extra'
+  wbsItemId?: string
   title?: string
   justification?: string
   notes?: string

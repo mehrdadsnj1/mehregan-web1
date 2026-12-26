@@ -60,6 +60,14 @@ function prepareHeaders(options: ApiRequestOptions) {
   return headers
 }
 
+function abortReason(signal: AbortSignal) {
+  return signal.reason ?? new DOMException('Aborted', 'AbortError')
+}
+
+function checkAbort(signal: AbortSignal) {
+  if (signal.aborted) throw abortReason(signal)
+}
+
 // Only the caller's wait is cancelled during a shared refresh.
 async function withDeadline<T>(
   caller: AbortSignal | undefined,
@@ -67,24 +75,29 @@ async function withDeadline<T>(
   work: (signal: AbortSignal) => Promise<T>,
 ): Promise<T> {
   const deadline = new AbortController()
-  const signal = caller ? AbortSignal.any([caller, deadline.signal]) : deadline.signal
-  signal.throwIfAborted()
+  const signal = deadline.signal
+  const forwardAbort = () => deadline.abort(abortReason(caller!))
+  if (caller) {
+    checkAbort(caller)
+    caller.addEventListener('abort', forwardAbort, { once: true })
+  }
   const timer = setTimeout(() => {
     deadline.abort(new ApiError(0, { code: 'TIMEOUT', message: 'زمان انتظار برای پاسخ سرور به پایان رسید.' }))
   }, timeoutMs)
   let onAbort: () => void
   const cancelled = new Promise<never>((_, reject) => {
-    onAbort = () => reject(signal.reason)
+    onAbort = () => reject(abortReason(signal))
     signal.addEventListener('abort', onAbort, { once: true })
   })
   try {
     return await Promise.race([work(signal), cancelled])
   } catch (error) {
-    signal.throwIfAborted()
+    checkAbort(signal)
     if (error instanceof TypeError)
       throw new ApiError(0, { code: 'OFFLINE', message: 'اتصال به سرور برقرار نشد. اینترنت را بررسی کنید.' })
     throw error
   } finally {
+    caller?.removeEventListener('abort', forwardAbort)
     clearTimeout(timer)
     signal.removeEventListener('abort', onAbort!)
   }
@@ -146,7 +159,7 @@ export function createApiClient(baseUrl: string, defaultTimeout = 20_000) {
     const version = tokenVersion
     return withDeadline(options.signal, options.timeoutMs ?? defaultTimeout, async (signal) => {
       function send() {
-        signal.throwIfAborted()
+        checkAbort(signal)
         const attempt = new Headers(headers)
         if (auth && accessToken) attempt.set('Authorization', 'Bearer ' + accessToken)
         return fetch(baseUrl + path, {
@@ -160,7 +173,7 @@ export function createApiClient(baseUrl: string, defaultTimeout = 20_000) {
         })
       }
       let response = await send()
-      signal.throwIfAborted()
+      checkAbort(signal)
       if (auth && response.status === 401 && session === owner) {
         // A late 401 may refer to a token another request has already renewed.
         if (version === tokenVersion) await refresh()

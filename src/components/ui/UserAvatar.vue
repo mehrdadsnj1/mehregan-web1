@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mediaSrc } from '../../services/mediaUrl'
 import { computed } from 'vue'
 import type { User } from '../../types/rbac'
 import type { PresenceStatus } from '../../types/profile'
@@ -23,7 +24,7 @@ const colors = { online: 'bg-success', busy: 'bg-warning', offline: 'bg-stone-40
   >
     <img
       v-if="user?.avatarUrl"
-      :src="user.avatarUrl"
+      :src="mediaSrc(user.avatarUrl)"
       :alt="user.fullName"
       class="absolute inset-0 size-full rounded-full object-cover"
     />

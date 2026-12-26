@@ -1,3 +1,4 @@
+import { cloneData } from '../utils/browser'
 import type { Actor } from '../types/rbac'
 import type { MasterWbsItem, WbsLibrary, MasterWbsDependency } from '../types/wbs'
 import { syncPredecessors, touches, validateLibrary } from '../engines/wbsRules'
@@ -24,10 +25,19 @@ function validateChange(db: Database, actor: Actor, next: WbsLibrary) {
   )
   const index = new Map(next.wbs.map((item) => [item.id, item]))
   const used = new Set(db.tasks.map((t) => t.wbsItemId))
+  for (const report of db.reports)
+    for (const log of report.taskLogs) {
+      if (!log.wbsItemId) continue
+      used.add(log.wbsItemId)
+      const item = index.get(log.wbsItemId)
+      if (item?.kind === 'activity' && item.unit !== log.quantity.unit)
+        throw new Error('تغییر واحد فعالیت استفاده‌شده در گزارش روزانه مجاز نیست.')
+    }
   for (const project of db.projects) {
+    for (const task of project.baseline?.activities ?? []) used.add(task.wbsItemId)
     for (const type of project.unitTypes)
       for (const space of type.spaces) for (const id of space.wbsItemIds) used.add(id)
-    for (const line of project.boq) {
+    for (const line of [...project.boq, ...(project.boqOverrides ?? [])]) {
       used.add(line.wbsItemId)
       const item = index.get(line.wbsItemId)
       if (item?.kind === 'activity' && item.unit !== line.quantity.unit)
@@ -52,10 +62,10 @@ export async function saveWbsItem(actor: Actor, item: MasterWbsItem, relations?:
     const index = db.wbs.findIndex((i) => i.id === item.id)
     requireGrant(db, actor, index < 0 ? 'create' : 'update')
     const next: WbsLibrary = { wbs: [...db.wbs], links: db.links }
-    next.wbs[index < 0 ? db.wbs.length : index] = structuredClone(item)
+    next.wbs[index < 0 ? db.wbs.length : index] = cloneData(item)
     if (relations) {
       if (relations.some((l) => !touches(l, item.id))) throw new Error('رابطه به این فعالیت مربوط نیست.')
-      next.links = [...db.links.filter((l) => !touches(l, item.id)), ...structuredClone(relations)]
+      next.links = [...db.links.filter((l) => !touches(l, item.id)), ...cloneData(relations)]
     }
     validateChange(db, actor, next)
     write(db, next)
@@ -108,14 +118,14 @@ function checkImport(db: Database, actor: Actor, next: WbsLibrary) {
 }
 
 export function previewWbsImport(actor: Actor, library: WbsLibrary) {
-  return checkImport(inspect(), actor, structuredClone(library))
+  return checkImport(inspect(), actor, cloneData(library))
 }
 
 export async function importWbs(actor: Actor, library: WbsLibrary, expected: WbsLibrary) {
   return transaction((db) => {
     if (signature({ wbs: db.wbs, links: db.links }) !== signature(expected))
       throw new Error('بانک تغییر کرده است. فایل را دوباره بررسی کنید.')
-    const next = structuredClone(library)
+    const next = cloneData(library)
     const changes = checkImport(db, actor, next)
     write(db, next)
     return changes

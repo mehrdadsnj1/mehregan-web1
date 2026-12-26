@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { uuid } from '../../utils/crypto'
+import { mediaSrc } from '../../services/mediaUrl'
 import { computed, ref } from 'vue'
 import { Camera, X } from 'lucide-vue-next'
 import type { DailyReportMedia, DailyTaskLog } from '../../types/dailyReport'
@@ -29,7 +31,7 @@ async function upload(e: Event) {
     for (const file of files) {
       const imageUrl = await compress(file, 'sitePhoto')
       next.push({
-        id: crypto.randomUUID(),
+        id: uuid(),
         imageUrl,
         caption: props.log.title ?? '',
         taskId: props.log.taskId,
@@ -50,7 +52,7 @@ async function upload(e: Event) {
       <b>تصاویر فعالیت</b><span class="text-xs text-muted">{{ fa(media.length) }} از ۴ تصویر گزارش</span>
     </div>
     <div v-for="m in visible" :key="m.id" class="flex items-center gap-2">
-      <img :src="m.imageUrl" :alt="m.caption" class="size-18 rounded object-cover" />
+      <img :src="mediaSrc(m.imageUrl)" :alt="m.caption" class="size-18 rounded object-cover" />
       <BaseInput v-model="m.caption" label="شرح تصویر" />
       <BaseButton variant="ghost" aria-label="حذف تصویر" @click="media = media.filter((i) => i.id !== m.id)"
         ><X :size="18"

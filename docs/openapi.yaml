@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Mehregan Web API
-  version: 1.0.0
+  version: 1.1.0
   description: Frontend integration contract. Resolve paths against VITE_API_BASE_URL. See BACKEND_CONTRACT.md
     for required authorization, transaction and event semantics.
 servers:
@@ -1494,6 +1494,7 @@ paths:
   /projects/{projectId}/setup:
     get:
       operationId: openSetup
+      description: Returns the editable matrix, sparse overrides, protected locations and the version to use in If-Match.
       tags:
         - Projects and scheduling
       parameters:
@@ -1523,6 +1524,9 @@ paths:
           $ref: "#/components/responses/Failure"
     post:
       operationId: createProject
+      description: >-
+        Use the version from newSetup in If-Match and a unique Idempotency-Key. Validate the
+        matrix and overrides, expand matching units and commit the project and schedule atomically.
       tags:
         - Projects and scheduling
       parameters:
@@ -1535,6 +1539,7 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/SetupProject"
+              required: [selectionHash, matrixRevision]
       responses:
         "200":
           description: Success
@@ -1553,6 +1558,7 @@ paths:
           $ref: "#/components/responses/Failure"
         "409":
           $ref: "#/components/responses/Failure"
+          description: STALE_SETUP, STALE_BOQ_TEMPLATE, duplicate project identity or IDEMPOTENCY_CONFLICT.
         "422":
           $ref: "#/components/responses/Failure"
         "429":
@@ -1561,6 +1567,10 @@ paths:
           $ref: "#/components/responses/Failure"
     put:
       operationId: publishProject
+      description: >-
+        Use the version from openSetup in If-Match and a unique Idempotency-Key. Revalidate
+        selectionHash, matrixRevision, sparse overrides and protected tasks before replacing the
+        project and its derived schedule together. Keep the issued baseline intact.
       tags:
         - Projects and scheduling
       parameters:
@@ -1573,6 +1583,7 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/SetupProject"
+              required: [selectionHash, matrixRevision]
       responses:
         "200":
           description: Success
@@ -1591,6 +1602,7 @@ paths:
           $ref: "#/components/responses/Failure"
         "409":
           $ref: "#/components/responses/Failure"
+          description: STALE_SETUP, STALE_BOQ_TEMPLATE, PROTECTED_SPACE, PROTECTED_ACTIVITY or IDEMPOTENCY_CONFLICT.
         "422":
           $ref: "#/components/responses/Failure"
         "429":
@@ -1600,6 +1612,7 @@ paths:
   /projects/{projectId}/setup/new:
     get:
       operationId: newSetup
+      description: Returns an unsaved draft with a stable project ID and a version for preview and creation.
       tags:
         - Projects and scheduling
       parameters:
@@ -1630,6 +1643,10 @@ paths:
   /projects/{projectId}/boq/template.xlsx:
     post:
       operationId: exportBoq
+      description: >-
+        Generate an RTL workbook from the draft's checked activities and spaces by type.
+        The hidden _meta sheet binds projectId, selectionHash and matrixRevision to the workbook.
+        No unit overrides are written into the template. This operation does not persist the draft.
       tags:
         - Projects and scheduling
       parameters:
@@ -1640,6 +1657,7 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/Project"
+              required: [selectionHash, matrixRevision]
       responses:
         "200":
           description: Success
@@ -1658,6 +1676,7 @@ paths:
           $ref: "#/components/responses/Failure"
         "409":
           $ref: "#/components/responses/Failure"
+          description: STALE_BOQ_TEMPLATE if the selectionHash or matrixRevision differs from the draft and current project.
         "422":
           $ref: "#/components/responses/Failure"
         "429":
@@ -1667,10 +1686,22 @@ paths:
   /projects/{projectId}/boq/preview:
     post:
       operationId: parseBoq
+      description: >-
+        Validate the XLSX against the unsaved matrix and the setup version in If-Match.
+        Return template changes only. The client expands them and previews overrides before
+        publication. No project, task, inventory or revision changes are committed.
       tags:
         - Projects and scheduling
       parameters:
         - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/IfMatch"
+        - name: dryRun
+          in: query
+          required: true
+          description: The only supported value is true. Use createProject or publishProject to save.
+          schema:
+            type: boolean
+            const: true
       requestBody:
         required: true
         content:
@@ -1687,10 +1718,14 @@ paths:
                   format: binary
                 project:
                   type: string
-                  description: JSON-encoded Project with the unsaved wizard layout.
+                  contentMediaType: application/json
+                  contentSchema:
+                    $ref: "#/components/schemas/Project"
+                    required: [selectionHash, matrixRevision]
+                  description: JSON-encoded Project with the unsaved layout, selectionHash, matrixRevision and sparse overrides.
       responses:
         "200":
-          description: Success
+          description: Validated type-level quantities. Blank cells are absent and explicit zero clears a template quantity.
           content:
             application/json:
               schema:
@@ -1707,6 +1742,9 @@ paths:
           $ref: "#/components/responses/Failure"
         "409":
           $ref: "#/components/responses/Failure"
+          description: >-
+            STALE_SETUP for If-Match, STALE_BOQ_TEMPLATE for mismatched _meta projectId, selectionHash
+            or matrixRevision, PROTECTED_SPACE or PROTECTED_ACTIVITY for removal or suppression.
         "422":
           $ref: "#/components/responses/Failure"
         "429":
@@ -3341,6 +3379,7 @@ components:
         version:
           type: string
           minLength: 1
+          description: Opaque setup version for If-Match, including WBS and operational state. Separate from matrixRevision.
     MovementInput:
       type: object
       additionalProperties: false
@@ -3699,6 +3738,8 @@ components:
       properties:
         version:
           const: 1
+        setupVersion:
+          $ref: "#/components/schemas/SetupVersion"
         id:
           type: string
           minLength: 1
@@ -3734,6 +3775,8 @@ components:
       properties:
         version:
           const: 1
+        setupVersion:
+          $ref: "#/components/schemas/SetupVersion"
         id:
           type: string
           minLength: 1
@@ -3867,6 +3910,11 @@ components:
               - users
           minItems: 1
           uniqueItems: true
+    SetupVersion:
+      type: integer
+      minimum: 1
+      maximum: 8
+      description: Data migration level. Revision 8 adds space order, matrix metadata and sparse BOQ overrides.
     DecimalString:
       type: string
       pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
@@ -4298,6 +4346,7 @@ components:
           $ref: "#/components/schemas/ScheduleBaseline"
         unitTypes:
           type: array
+          description: Floor-type templates. A floor may contain units of more than one type.
           items:
             $ref: "#/components/schemas/UnitType"
         floorGroups:
@@ -4306,8 +4355,22 @@ components:
             $ref: "#/components/schemas/FloorGroup"
         boq:
           type: array
+          description: Template quantities, unique by unitTypeId, spaceId and wbsItemId.
           items:
             $ref: "#/components/schemas/BoqLine"
+        selectionHash:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: SHA-256 of the canonical space and WBS selection matrix defined in BACKEND_CONTRACT.md.
+        matrixRevision:
+          type: integer
+          minimum: 1
+          description: Starts at one. Advance once when the published selection hash changes.
+        boqOverrides:
+          type: array
+          description: Sparse absolute quantities, unique by floorId, unitId, spaceId and wbsItemId. Absent means no overrides.
+          items:
+            $ref: "#/components/schemas/BoqOverride"
     UnitType:
       type: object
       required:
@@ -4334,6 +4397,9 @@ components:
           items:
             $ref: "#/components/schemas/UnitSpace"
     UnitSpace:
+      description: >-
+        A named space in one floor type. Its parent UnitType.id, this id and each selected
+        wbsItemId form a SpaceActivitySelection. Preserve IDs on rename or reorder.
       type: object
       required:
         - id
@@ -4353,10 +4419,16 @@ components:
             - مشاعات
         name:
           type: string
+        sortOrder:
+          type: integer
+          minimum: 0
+          description: Zero-based position. Use the existing array index for legacy records.
         number:
           type: integer
         wbsItemIds:
           type: array
+          uniqueItems: true
+          description: Checked WBS activities for this space. SpaceType hints do not limit explicit selections.
           items:
             type: string
     BoqLine:
@@ -4375,6 +4447,34 @@ components:
           type: string
         quantity:
           $ref: "#/components/schemas/Quantity"
+    BoqOverride:
+      type: object
+      additionalProperties: false
+      required:
+        - floorId
+        - unitId
+        - spaceId
+        - wbsItemId
+        - quantity
+      properties:
+        floorId:
+          type: string
+          minLength: 1
+        unitId:
+          type: string
+          minLength: 1
+        spaceId:
+          type: string
+          minLength: 1
+        wbsItemId:
+          type: string
+          minLength: 1
+        quantity:
+          $ref: "#/components/schemas/Quantity"
+          description: Nonnegative absolute amount in the template unit. Zero suppresses this task. Remove the row to inherit.
+          properties:
+            value:
+              pattern: '^[0-9]'
     FloorGroup:
       type: object
       required:
@@ -4982,6 +5082,14 @@ components:
           $ref: "#/components/schemas/Quantity"
     DailyTaskLog:
       type: object
+      if:
+        required: [wbsItemId]
+      then:
+        properties:
+          source:
+            const: extra
+          taskId:
+            pattern: '^extra:'
       required:
         - id
         - taskId
@@ -5006,6 +5114,12 @@ components:
           enum:
             - workOrder
             - extra
+        wbsItemId:
+          type: string
+          minLength: 1
+          description: >-
+            Present only for an unplanned extra selected from this space's WBS.
+            It retains its own extra taskId for allocations. Omit for free text and scheduled tasks.
         title:
           type: string
         justification:
@@ -5790,6 +5904,20 @@ components:
         - actual
         - discrepancy
         - finalApproved
+    SpaceActivitySelection:
+      type: object
+      additionalProperties: false
+      required: [floorTypeId, spaceId, wbsActivityId]
+      properties:
+        floorTypeId:
+          type: string
+          minLength: 1
+        spaceId:
+          type: string
+          minLength: 1
+        wbsActivityId:
+          type: string
+          minLength: 1
     ScheduleContext:
       allOf:
         - $ref: "#/components/schemas/WbsLibrary"
@@ -5811,6 +5939,24 @@ components:
               type: array
               items:
                 type: string
+              description: Tasks protected by the issued baseline or operational references.
+            protectedSpaceIds:
+              type: array
+              uniqueItems: true
+              description: >-
+                Protected spaces, including locations with no current scheduled task.
+                Each key is the compact JSON serialization of [unitTypeId, spaceId].
+              items:
+                type: string
+                minLength: 1
+            protectedSelections:
+              type: array
+              uniqueItems: true
+              description: >-
+                WBS selections referenced by unscheduled daily work or legacy baselines.
+                They remain protected even without a template quantity or live task.
+              items:
+                $ref: "#/components/schemas/SpaceActivitySelection"
     GanttWorkspace:
       type: object
       required:
@@ -7006,6 +7152,21 @@ components:
           type: string
         label:
           type: string
+        activities:
+          type: array
+          description: Checked WBS activities for this exact space, including selections with no scheduled quantity.
+          items:
+            type: object
+            required: [id, name, unit, specialty]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              unit:
+                type: string
+              specialty:
+                type: string
     PurchaseStage:
       oneOf:
         - type: object
@@ -7506,6 +7667,9 @@ components:
           type: string
         location:
           $ref: "#/components/schemas/TaskLocation"
+        spaceName:
+          type: string
+          description: Display name of the space at scheduling time. Use location.spaceId for identity.
         volume:
           $ref: "#/components/schemas/Quantity"
         dailyRate:

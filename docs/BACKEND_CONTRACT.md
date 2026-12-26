@@ -56,8 +56,51 @@ Each atomic command uses a unique Idempotency-Key, stable across transport repla
 
 - Validate WBS codes, parents, crew and resource rules, units, lead times and the entire dependency graph. Write an item and its links together. Preserve referenced activities and BOQ units. WBS import previews a four-sheet workbook and returns the normalized library, diff and version. Validate again on atomic replacement, including omitted items and changed links.
 - Project setup returns draft, context and version. Preserve saved unit IDs, existing manual links, progress, assignments, protected tasks and the issued baseline. Validate floor modes, serial overlap, capacity and BOQ. Commit the project, creator membership, initial inventory, execution settings, tasks, dependencies and dates together. Include WBS and operational changes in the setup version.
-- BOQ import is a preview against the JSON draft sent with the file. Verify hidden row keys and units. Blank preserves, zero clears. Changes persist only on project publication. Accept XLSX up to 5 MiB and 20,000 data rows per sheet. Reject formulas or mismatched templates. Export Persian RTL workbooks using the layouts in the three Excel services.
 - Apply day-offset CPM with exclusive finish offsets and inclusive displayed dates. Preserve FS, SS, existing FF and signed lags. Optimization preview has no side effects. Recompute on apply. Increment schedule revision on changes. Publishing snapshots activities, dates, links, duration, approver, revision and increasing baseline version. Use issued dates with live progress for operations, falling back to the wizard schedule before first issue.
+
+### Space selections, BOQ and overrides
+
+The existing `Project.unitTypes` collection stores the floor-type templates. A floor can contain multiple types. Ground, pilot, common areas and roof use the same structure. A `FloorTypeSpace` maps to a `UnitSpace` with a stable ID, display name and zero-based `sortOrder`. For each checked activity, the `SpaceActivitySelection` tuple `(floorTypeId, spaceId, wbsActivityId)` maps to the parent type ID, the space ID and one entry in `wbsItemIds`. Checkboxes select WBS activities only. The WBS `spaceTypes` list supplies suggestions. Keep selections even when a quantity is absent.
+
+Store one positive `Project.boq` line per `(unitTypeId, spaceId, wbsItemId)`. Expand it once for each matching unit on each floor. Use `Project.boqOverrides` only for explicit exceptions, keyed by `(floorId, unitId, spaceId, wbsItemId)`. Each quantity is absolute, nonnegative and in the template unit. Zero suppresses this task. Removing the override restores inheritance. A floor edit applies the same edit to the matching units on that floor. Reject duplicates, dangling references and unit mismatches. Recalculate totals, durations and materials from effective rows. The task ID remains the compact JSON array `[projectId,floorId,unitId,spaceId,wbsItemId]`. Use `spaceName` for display. In daily and review workspaces return the selected activities per place, including those with no schedule row.
+
+Keep task identity independent of display names. For Gantt, daily reporting and reviews, display a task's nonempty `spaceName` in preference to the current space label. Resolve older tasks through the floor, unit and space IDs and fall back to the available location parts. Include the space in warehouse allocation choices, movement targets, resource reminders and statement or deduction `placeLabel` values. Include it once. Resolve extra work from the originating report log if no scheduled task exists.
+
+#### Workbook layout
+
+Emit one visible RTL worksheet per type in array order. Prefix each name with its one-based Persian index and ` - `. Replace Excel's reserved sheet-name characters and apostrophes with spaces, trim, keep the first 24 characters of the type name and trim again. Use `تیپ` for an empty result. Freeze row 1. Its columns are `کد فعالیت`, `فعالیت`, `واحد`, one column per ordered space, and the hidden `شناسه الگو`. Render Persian digits in space labels and append the space number for numbers above one.
+
+Include each WBS activity selected in at least one space exactly once in library order. Leave selected cells empty. Use `—` for unavailable cells and reject quantities in them. The hidden row key is the compact JSON array `[projectId,unitTypeId,wbsItemId,...spaceKeys]`, where each space key is its ID for a checked cell and JSON null otherwise. Validate sheet names, headers, complete row membership, unique row keys, activity codes, names and units. Import by key so sorting rows preserves identity.
+
+#### Workbook identity and validation
+
+For `selectionHash`, take the lowercase hexadecimal SHA-256 of the UTF-8 bytes of this compact JSON serialization. Preserve the array order of types and spaces. Sort activity IDs by UTF-16 code unit. Quantities, overrides and floor counts are excluded.
+
+```js
+JSON.stringify([project.id, project.unitTypes.map(t => [
+  t.id, t.name, t.spaces.map((s, i) => [
+    s.id, s.name, s.number, s.sortOrder ?? i, [...s.wbsItemIds].sort()
+  ])
+])])
+```
+
+For legacy projects use array indices for missing space order, default overrides to an empty list and initialize the hash and `matrixRevision` at revision 1. New projects stay at revision 1 through first publication. For existing projects derive a draft's revision from the saved matrix, adding one if its hash changes. Multiple edits in a draft cause at most one increment. Recompute both fields on the server. Keep the opaque setup version independent of the matrix revision.
+
+1. `POST /projects/{projectId}/boq/template.xlsx` takes the unsaved JSON project. Return an RTL XLSX with the selected type-level inputs and a hidden `_meta` worksheet. Row 1 contains `projectId`, `selectionHash`, `matrixRevision` and row 2 contains their values. Use the draft's project ID even for a new project created under a different authorization context.
+2. `POST /projects/{projectId}/boq/preview?dryRun=true` requires `If-Match` with the setup version and multipart fields `file` and `project` (the JSON draft). Require `dryRun=true`. Validate authorization, version, matrix, protected references, workbook identity, row keys, selected activities and units. Accept at most 5 MiB and 20,000 data rows per sheet. Reject formulas, negative values and invalid cells with 422 and a Persian sheet and row explanation. Return `BoqChange[]` without writing any state. A blank preserves the quantity, zero clears the template line and its overrides, and a positive input retains explicit overrides.
+3. Only `POST` or `PUT /projects/{projectId}/setup` persists the edited templates and sparse overrides. Require `If-Match` and `Idempotency-Key` as above. Repeat all checks and expand server-side within the publication transaction. Export and preview do not need an idempotency key.
+
+Return `ScheduleContext.protectedIds` for tasks and `protectedSpaceIds` as compact JSON string keys `[unitTypeId,spaceId]`. A space or activity referenced by an issued baseline, daily report or warehouse movement cannot be removed, unchecked or suppressed with a zero quantity. Derive protections from current records again during preview and publication. Keep the old project and schedule intact on failure.
+
+For unplanned work chosen from a space's WBS list, persist `DailyTaskLog.wbsItemId` alongside the extra's distinct `taskId`. Verify that the activity is selected for the exact floor, unit and space and that its measurement unit matches. Take the title from the WBS on first save. Preserve the reference, location and title on edits. Keep the field absent on free-text extras, scheduled work and older logs. Include each referenced selection in `ScheduleContext.protectedSelections`, even when no quantity exists. Return `PROTECTED_ACTIVITY` if an edit would uncheck it.
+
+| 409 Conflict code | Condition | Persian message |
+| --- | --- | --- |
+| `STALE_SETUP` | `If-Match` is stale | پروژه یا بانک فعالیت‌ها تغییر کرده است. اطلاعات را دوباره بارگیری کنید. |
+| `STALE_BOQ_TEMPLATE` | Workbook identity or matrix metadata differs from the draft | شناسه الگوی متره قدیمی است. فضاها یا فعالیت‌های انتخابی تغییر کرده‌اند. الگوی جدید را دانلود کنید. |
+| `PROTECTED_SPACE` | Removing a referenced space | این فضا در برنامه ابلاغ‌شده، گزارش روزانه یا اسناد انبار استفاده شده و قابل حذف نیست. |
+| `PROTECTED_ACTIVITY` | Removing a referenced activity | این فعالیت در برنامه ابلاغ‌شده، گزارش روزانه یا اسناد انبار استفاده شده و قابل حذف نیست. |
+| `IDEMPOTENCY_CONFLICT` | A publication key was reused with a different payload or precondition | کلید ثبت قبلاً برای درخواست دیگری استفاده شده است. |
 
 ### Stock, reports and billing
 
@@ -90,11 +133,13 @@ Return `{ code, message, fieldErrors?, details? }` for errors. Use a stable mach
 
 ## Backup and restore
 
+Keep the snapshot envelope at `version: 1`. Record `setupVersion: 8` for current data. Accept older snapshots with an absent or lower setup version and normalize selected projects as described above. Preserve the matrix, template quantities, sparse overrides and task identities across restore.
+
 List and preview return metadata. Preview binds a validated temporary snapshot ID to its uploader. Export accepts a stored or preview ID. Use the exact six domain groups and key allowlists in src/types/backup.ts. Exclude the clock, snapshot history, credentials and transient page activity. Users retain server-side credentials by ID, with recovery required for new identities. Reject duplicate keys, invalid references, inconsistent receipts, invalid signatures and snapshots above 5 MB on import. Revalidate authorization, selected groups, linked records, role integrity and active admin access on restore. Replace only selected groups in one transaction and invalidate affected sessions and queries.
 
 ## Media
 
-`POST /media` accepts multipart parts `kind` and `file`, a bearer token and an `Idempotency-Key`. A successful upload returns the same stable HTTPS `url` on replay. The browser accepts PNG, JPEG or WebP input up to 10 MiB. It resizes without upscaling and sends only the compressed WebP or PNG Blob. The client preserves the demo's 135,000-character encoded limit including the Data URL prefix. Enforce the equivalent byte limit and validate the actual image format, decoded dimensions and contents server-side.
+`POST /media` accepts multipart parts `kind` and `file`, a bearer token and an `Idempotency-Key`. A successful upload returns the same stable `url` on replay. Production requires HTTPS. Development and test return `/api/v1/media/<id>`, resolved against the API origin for display. The browser accepts PNG, JPEG or WebP input up to 10 MiB. It resizes without upscaling and sends only the compressed WebP or PNG Blob. The client preserves the demo's 135,000-character encoded limit including the Data URL prefix. Enforce the equivalent byte limit and validate the actual image format, decoded dimensions and contents server-side.
 
 | Kind | Maximum dimensions | Binding |
 | --- | --- | --- |
@@ -106,7 +151,7 @@ Associate pending objects with the authenticated uploader. Check ownership, purp
 
 ## Project events
 
-Configure `VITE_WS_URL` as a trusted WSS endpoint in production. Validate the browser Origin and require the first JSON frame to contain `{"type":"subscribe","projectId":"p","accessToken":"…","activity":"انبار"}`. Keep tokens out of URLs and logs. Derive the actor from the access token, check current project membership and authorize event visibility. An empty activity suppresses publication. Page activity is ephemeral and excluded from backup state.
+The default socket endpoint appends `/events` to the API base and uses WSS for HTTPS. Set `VITE_WS_URL` only to override it with a trusted endpoint. Validate the browser Origin and require the first JSON frame to contain `{"type":"subscribe","projectId":"p","accessToken":"…","activity":"انبار"}`. Keep tokens out of URLs and logs. Derive the actor from the access token, check current project membership and authorize event visibility. An empty activity suppresses publication. Page activity is ephemeral and excluded from backup state.
 
 | Server frame | Behavior |
 | --- | --- |
@@ -116,4 +161,4 @@ Configure `VITE_WS_URL` as a trusted WSS endpoint in production. Validate the br
 
 Send frames only after commit. Recheck grants on changes, revoke streams on logout or membership removal, and close expired connections. Use transport ping/pong to detect dead peers. The client retries after 1, 2, 4, 8, 16 and then 30 seconds, resetting after `ready`. A connection silent for ten seconds during subscription enters fallback.
 
-Without a socket URL or during a disconnect, the client posts `{"activity":"انبار"}` to `/projects/{projectId}/events/poll` immediately and then ten seconds after each response. This idempotent presence heartbeat returns `{"revision":"r1","activities":[]}`. Change the opaque revision whenever data or access visible to the caller changes, including presence status. A repeated heartbeat alone must leave it unchanged. The client reconciles queries on the first poll and on revision changes. Expire abandoned polling activity after missed heartbeats. Socket readiness, project changes and logout cancel outstanding polls.
+When WebSocket is unavailable or during a disconnect, the client posts `{"activity":"انبار"}` to `/projects/{projectId}/events/poll` immediately and then ten seconds after each response. This idempotent presence heartbeat returns `{"revision":"r1","activities":[]}`. Change the opaque revision whenever data or access visible to the caller changes, including presence status. A repeated heartbeat alone must leave it unchanged. The client reconciles queries on the first poll and on revision changes. Expire abandoned polling activity after missed heartbeats. Socket readiness, project changes and logout cancel outstanding polls.

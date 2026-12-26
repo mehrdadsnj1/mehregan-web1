@@ -1,7 +1,8 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { setCount, validateExecution, validateIdentity } from '../engines/projectWizard'
-import type { FloorGroup, UnitType } from '../types/project'
+import type { FloorGroup, Project, UnitType } from '../types/project'
+import { assertProtectedMatrix, retainOverrides, withMatrix } from '../engines/boqExpansion'
 import { syncCrews, unitCounts, validateBoq } from '../engines/boq'
 import { openSetup } from '../services/adapters'
 import { useProject } from '../stores/project'
@@ -24,6 +25,29 @@ export function useProjectWizard() {
   const step = ref(1),
     failure = ref(''),
     published = ref(false)
+  const version = computed(() => session.value!.version)
+  const downloaded = ref('')
+  const matrixStamp = computed(() => {
+    const { selectionHash, matrixRevision } = withMatrix(draft.value)
+    return matrixRevision + '-' + selectionHash
+  })
+  const staleTemplate = computed(() => !!downloaded.value && downloaded.value !== matrixStamp.value)
+  function checkMatrix(next: Project) {
+    assertProtectedMatrix(next, session.value!.context)
+  }
+  function applyMatrix(next: Project, confirmation?: string) {
+    if (!editable.value) return false
+    failure.value = ''
+    try {
+      checkMatrix(next)
+      if (confirmation && !window.confirm(confirmation)) return false
+      Object.assign(draft.value, next, { boqOverrides: retainOverrides(next) })
+      return true
+    } catch (error) {
+      failure.value = projectError(error)
+      return false
+    }
+  }
   const original = ref('')
   const dirty = computed(() => ready.value && original.value !== JSON.stringify(draft.value))
   const { preview, busy: saving, mutateAsync } = useProjectSchedule(computed(() => session.value!))
@@ -54,6 +78,7 @@ export function useProjectWizard() {
     try {
       const next = await openSetup(auth.actor, fresh)
       if (request !== current) return false
+      if (next.draft.id !== session.value?.draft.id) downloaded.value = ''
       session.value = next
       original.value = JSON.stringify(next.draft)
       step.value = 1
@@ -114,6 +139,8 @@ export function useProjectWizard() {
     if (next > step.value && editable.value) {
       try {
         validateIdentity(draft.value)
+        checkMatrix(draft.value)
+        if (step.value === 1) draft.value.boqOverrides = retainOverrides(draft.value)
         if (next > 2) {
           validateBoq(draft.value, wbs.value)
           syncCrews(draft.value, wbs.value)
@@ -145,6 +172,12 @@ export function useProjectWizard() {
     auth,
     ready,
     retry: () => load(false),
+    checkMatrix,
+    applyMatrix,
+    version,
+    matrixStamp,
+    downloaded,
+    staleTemplate,
     draft,
     wbs,
     step,

@@ -1,3 +1,4 @@
+import { hasOwn } from '../utils/browser'
 import { ref, watch, computed } from 'vue'
 import { useAuth } from '../stores/auth'
 import { useAction } from './useAction'
@@ -26,7 +27,7 @@ export function useProfile() {
     return run(() => updateProfile(auth.actor, form.value), 'تغییرات پروفایل ذخیره شد.')
   }
   function changeStatus(value?: string) {
-    if (value && Object.hasOwn(presenceLabels, value))
+    if (value && hasOwn(presenceLabels, value))
       return run(() => updatePresence(auth.actor, value as PresenceStatus), 'وضعیت حضور به‌روز شد.')
   }
   return { auth, self, form, options, save, cancel, changeStatus, pending, ...images }

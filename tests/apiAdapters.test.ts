@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Actor } from '../src/types/rbac'
 import type { DailyReport } from '../src/types/dailyReport'
@@ -23,6 +24,7 @@ afterEach(() => {
 
 describe('data source boundary', () => {
   it('uses the existing mock without HTTP by default', async () => {
+    vi.stubEnv('VITE_DATA_SOURCE', '')
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)
     const { openWarehouse } = await import('../src/services/adapters')
@@ -159,6 +161,145 @@ describe('data source boundary', () => {
     expect(handoff.password).toBe('initial-value')
     expect(fetch.mock.calls[1]?.[0]).toBe('/v1/users/new/password')
     expect(fetch).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('space-driven BOQ adapters', () => {
+  const projectId = actor.projectId
+  const quantity = { value: '12.5', unit: 'مترمربع' }
+  const line = { unitTypeId: 'T', spaceId: 'S', wbsItemId: 'W', quantity }
+  const setup = {
+    version: 'setup-8',
+    draft: {
+      id: projectId,
+      code: 'A',
+      name: 'سایت',
+      startDate: '2026-04-15',
+      execution: { crewContinuity: true, maxCrews: 2, specialties: [] },
+      unitTypes: [{
+        id: 'T', name: 'تیپ', kind: 'private',
+        spaces: [{ id: 'S', name: 'اتاق', number: 1, wbsItemIds: ['W', 'A'] }],
+      }],
+      floorGroups: [{
+        id: 'G', floorMode: 'parallel', unitMode: 'parallel', unitsPerFloor: [{ unitTypeId: 'T', count: 1 }],
+        floors: [{ id: 'F', number: 1, units: [{ id: 'U', unitTypeId: 'T', label: 'واحد' }] }],
+      }],
+      boq: [line],
+    },
+    context: { wbs: [], links: [], tasks: [], manualLinks: [], protectedIds: [], protectedSpaceIds: ['["T","S"]'] },
+  }
+
+  it('uses the same unsaved matrix for export, dry run and revision-bound publication', async () => {
+    const fetch = useApi()
+      .mockResolvedValueOnce(Response.json(setup))
+      .mockResolvedValueOnce(new Response('xlsx'))
+      .mockResolvedValueOnce(Response.json([{ ...line, label: 'تیپ' }]))
+      .mockResolvedValueOnce(unauthorized())
+      .mockResolvedValueOnce(Response.json({ accessToken: 'replacement' }))
+      .mockResolvedValueOnce(Response.json(projectId))
+    const api = await import('../src/services/adapters')
+    const { draft, context, version } = await api.openSetup(actor)
+    expect(draft).toMatchObject({ matrixRevision: 1, boqOverrides: [] })
+    expect(context.protectedSpaceIds).toEqual(setup.context.protectedSpaceIds)
+    const space = draft.unitTypes[0]!.spaces[0]!
+    expect(space.sortOrder).toBe(0)
+    space.name = 'آشپزخانه'
+    const ids = { floorId: 'F', unitId: 'U', spaceId: 'S', wbsItemId: 'W' }
+    draft.boqOverrides = [{ ...ids, quantity: { value: 3.25, unit: quantity.unit } }]
+    const file = await api.exportBoq(draft, context.wbs, actor)
+    const changes = await api.parseBoq(file, draft, context.wbs, actor, version)
+    expect(changes).toEqual([{ ...line, label: 'تیپ', quantity: { ...quantity, value: 12.5 } }])
+    await api.publishProject(actor, draft, false, version)
+
+    const prefix = '/v1/projects/site%2F1'
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      prefix + '/setup', prefix + '/boq/template.xlsx', prefix + '/boq/preview?dryRun=true',
+      prefix + '/setup', '/v1/auth/refresh', prefix + '/setup',
+    ])
+    const calls = fetch.mock.calls.map(([, options]) => options!)
+    const project = JSON.parse(String(calls[1]!.body))
+    const canonical = JSON.stringify([projectId, [['T', 'تیپ', [['S', 'آشپزخانه', 1, 0, ['A', 'W']]]]]])
+    expect(project).toMatchObject({
+      selectionHash: createHash('sha256').update(canonical).digest('hex'),
+      matrixRevision: 2,
+      boq: [line],
+      boqOverrides: [{ ...ids, quantity: { value: '3.25', unit: quantity.unit } }],
+    })
+    const form = calls[2]!.body as FormData
+    expect(await (form.get('file') as Blob).text()).toBe('xlsx')
+    expect(JSON.parse(String(form.get('project')))).toEqual(project)
+    expect(JSON.parse(String(calls[3]!.body))).toEqual(project)
+    const headers = calls.map((call) => new Headers(call.headers))
+    for (const i of [1, 2]) expect(headers[i]!.has('Idempotency-Key')).toBe(false)
+    for (const i of [2, 3, 5]) expect(headers[i]!.get('If-Match')).toBe('"setup-8"')
+    expect(headers[3]!.get('Idempotency-Key')).toBeTruthy()
+    expect(headers[5]!.get('Idempotency-Key')).toBe(headers[3]!.get('Idempotency-Key'))
+    expect(calls[5]!.body).toBe(calls[3]!.body)
+    expect(draft.matrixRevision).toBe(1)
+  })
+
+  it('keeps new matrices at revision one through first publication under the active project', async () => {
+    const fetch = useApi()
+      .mockResolvedValueOnce(Response.json({ ...setup, draft: { ...setup.draft, id: 'new' } }))
+      .mockResolvedValueOnce(new Response('xlsx'))
+      .mockResolvedValueOnce(Response.json('new'))
+    const api = await import('../src/services/adapters')
+    const { draft, context, version } = await api.openSetup(actor, true)
+    draft.unitTypes[0]!.spaces[0]!.name = 'حمام'
+    await api.exportBoq(draft, context.wbs, actor)
+    await api.publishProject(actor, draft, true, version)
+    const [url, options] = fetch.mock.calls[2]!
+    expect(url).toBe('/v1/projects/site%2F1/setup')
+    expect(options?.method).toBe('POST')
+    const body = JSON.parse(String(options?.body))
+    expect(body).toMatchObject({ id: 'new', matrixRevision: 1, selectionHash: expect.any(String) })
+    expect(JSON.parse(String(fetch.mock.calls[1]![1]?.body))).toEqual(body)
+  })
+
+  it('propagates stale-template and protected-activity conflicts without retry or demo access', async () => {
+    const getItem = vi.fn()
+    vi.stubGlobal('localStorage', { getItem })
+    const stale = { code: 'STALE_BOQ_TEMPLATE', message: 'الگوی متره قدیمی است.' }
+    const protectedActivity = { code: 'PROTECTED_ACTIVITY', message: 'حذف این فعالیت مجاز نیست.' }
+    const fetch = useApi()
+      .mockResolvedValueOnce(Response.json(setup))
+      .mockResolvedValueOnce(Response.json(stale, { status: 409 }))
+      .mockResolvedValueOnce(Response.json(protectedActivity, { status: 409 }))
+      .mockRejectedValueOnce(new TypeError())
+    const api = await import('../src/services/adapters')
+    const { draft, context, version } = await api.openSetup(actor)
+    const parse = (revision: string) => api.parseBoq(new ArrayBuffer(8), draft, context.wbs, actor, revision)
+    await expect(parse('')).rejects.toThrow('نسخه')
+    await expect(parse(version)).rejects.toMatchObject({ status: 409, ...stale })
+    await expect(api.publishProject(actor, draft, false, version)).rejects.toMatchObject({
+      status: 409, ...protectedActivity,
+    })
+    await expect(parse(version)).rejects.toMatchObject({ code: 'OFFLINE' })
+    expect(fetch).toHaveBeenCalledTimes(4)
+    expect(getItem).not.toHaveBeenCalled()
+  })
+
+  it('validates mock previews before and after parsing without writing the draft or saved project', async () => {
+    vi.stubEnv('VITE_DATA_SOURCE', 'mock')
+    const pm: Actor = { ...actor, projectId: 'mehrgan-2', userId: 'projectManager' }
+    const api = await import('../src/services/adapters')
+    const { boqTemplate } = await import('../src/services/boqExcel')
+    const { writeWorkbook } = await import('../src/utils/excel')
+    const { draft, context, version } = await api.openSetup(pm)
+    const prior = structuredClone(draft)
+    const sheets = boqTemplate(draft, context.wbs)
+    const row = sheets[0]!.rows[0]!
+    const parse = async (value: number, tag = version) => {
+      row[3] = value
+      return api.parseBoq(await writeWorkbook(sheets), draft, context.wbs, pm, tag)
+    }
+    await expect(parse(11, 'old')).rejects.toMatchObject({ status: 409, code: 'STALE_SETUP' })
+    await expect(parse(0)).rejects.toMatchObject({ status: 409, code: 'PROTECTED_ACTIVITY' })
+    await expect(parse(11)).resolves.toMatchObject([{ quantity: { value: 11 } }])
+    expect(draft).toStrictEqual(prior)
+    draft.unitTypes[0]!.spaces[0]!.name = 'فضای جدید'
+    await expect(parse(11)).rejects.toMatchObject({ status: 409, code: 'STALE_BOQ_TEMPLATE' })
+    expect((await api.openSetup(pm)).version).toBe(version)
   })
 })
 

@@ -21,7 +21,7 @@ The default is `mock`. It runs locally and on GitHub Pages without an API. For i
 | --- | --- |
 | `VITE_DATA_SOURCE` | `mock` or `api`. An unknown mode stops startup. |
 | `VITE_API_BASE_URL` | Required for `api`. Include the API prefix, e.g. `/api/v1` or `https://api.example.org/api/v1`. Independent of the SPA base path. |
-| `VITE_WS_URL` | Optional WebSocket endpoint, e.g. `wss://api.example.org/events`. If omitted, the client polls for project updates. |
+| `VITE_WS_URL` | Optional WebSocket endpoint, e.g. `wss://api.example.org/events`. Defaults to the API base plus `/events` using WS or WSS. Polling covers unavailable sockets. |
 
 All Vite variables are public. Keep credentials and tokens out of these files. The following example builds the API client with a same-origin API prefix.
 
@@ -32,6 +32,23 @@ VITE_DATA_SOURCE=api VITE_API_BASE_URL=/api/v1 npm run build
 API mode requires a separately deployed service implementing [the OpenAPI 3.1 specification](docs/openapi.yaml) and [the backend engineering guide](docs/BACKEND_CONTRACT.md). Serve over HTTPS. Configure credentialed CORS for the exact frontend origin when using a separate API origin. The application keeps bearer tokens in memory and requests a rotating HttpOnly refresh cookie. It restores sessions through refresh and me, and redirects to login on expiry. It never uses demo credentials or records as a fallback. Both developer controls are disabled in API mode.
 
 Application code imports transport-dependent operations from `src/services/adapters`. The selection is shared by all screens. The mock adapter delegates to the original local services. HTTP adapters map date, decimal and version fields at the boundary, send compressed images as multipart files, and download XLSX workbooks. API backups use public account projections. Keep demo snapshots with the demo, since they can include local password verifiers.
+
+## Single-origin LAN preview
+
+Use a trusted LAN and sample data. Start with a migrated and seeded development database. From the parent of both repositories, run in two terminals. Replace the IP with the host's LAN address. The example uses separate ports so an existing dev session can stay open.
+
+```sh
+cd mehrgan-back
+npm run build && NODE_ENV=development HOST=127.0.0.1 PORT=3399 COOKIE_SECURE=false COOKIE_SAME_SITE=lax CORS_ORIGINS=http://192.168.1.10:4197,http://localhost:4197 npm start
+```
+
+```sh
+cd mehregan-web
+export VITE_DATA_SOURCE=api VITE_API_BASE_URL=/api/v1 VITE_WS_URL= VITE_API_PROXY_TARGET=http://127.0.0.1:3399
+npm run build && npm run preview -- --host 0.0.0.0 --port 4197 --strictPort
+```
+
+Open `http://192.168.1.10:4197`. For Vite dev, replace the last line with `npm run dev -- --host 0.0.0.0 --port 4197 --strictPort`. The proxy preserves the browser Origin and forwards HTTP, cookies and WebSocket upgrades. Include each exact browser origin in `CORS_ORIGINS`. For deployment, use HTTPS and preserve the public Host when proxying API requests.
 
 ## Demo accounts
 

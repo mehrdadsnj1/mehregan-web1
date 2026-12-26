@@ -154,11 +154,14 @@ export const useAuth = defineStore('auth', () => {
 
   async function logout() {
     if (isApi) {
-      expireSession()
+      disconnectRealtime()
+      apiClient.setAccessToken(null)
       try {
         await logoutService()
       } catch {
         sessionError.value = 'خروج محلی انجام شد. لغو نشست در سرور تأیید نشد.'
+      } finally {
+        expireSession()
       }
       return
     }

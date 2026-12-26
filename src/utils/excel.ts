@@ -6,6 +6,7 @@ export interface Sheet {
   headers: readonly string[]
   rows: Cell[][]
   hideLastColumn?: boolean
+  workbookMeta?: Record<string, Cell>
 }
 
 async function workbook() {
@@ -31,10 +32,19 @@ export async function writeWorkbook(sheets: Sheet[]): Promise<ArrayBuffer> {
       cell.alignment = { vertical: 'middle', horizontal: 'center' }
     })
   }
+  const metadata = sheets[0]?.workbookMeta
+  if (metadata) {
+    const meta = book.addWorksheet('_meta', { state: 'hidden' })
+    meta.addRows([Object.keys(metadata), Object.values(metadata)])
+  }
   return book.xlsx.writeBuffer()
 }
 
-export async function readWorkbook(data: ArrayBuffer, expectedSheets?: string[]) {
+export async function readWorkbook(
+  data: ArrayBuffer,
+  expectedSheets?: string[],
+  metadata?: { expected: Record<string, Cell>; mismatch: Error },
+) {
   if (data.byteLength > 5 * 1024 * 1024) throw new Error('حجم فایل اکسل نباید بیش از ۵ مگابایت باشد.')
   const book = await workbook()
   try {
@@ -42,7 +52,24 @@ export async function readWorkbook(data: ArrayBuffer, expectedSheets?: string[])
   } catch {
     throw new Error('فایل اکسل معتبر نیست. از فایل با پسوند ‎.xlsx استفاده کنید.')
   }
-  const extra = expectedSheets && book.worksheets.find(sheet => !expectedSheets.includes(sheet.name))
+  if (metadata) {
+    const meta = book.getWorksheet('_meta')
+    const fields = Object.entries(metadata.expected)
+    if (
+      !meta ||
+      meta.rowCount !== 2 ||
+      meta.columnCount !== fields.length ||
+      fields.some(
+        ([key, value], i) => meta.getCell(1, i + 1).value !== key || meta.getCell(2, i + 1).value !== value,
+      )
+    )
+      throw metadata.mismatch
+  }
+  const extra =
+    expectedSheets &&
+    book.worksheets.find(
+      (sheet) => !(metadata && sheet.name === '_meta') && !expectedSheets.includes(sheet.name),
+    )
   if (extra) throw new Error('برگه «' + extra.name + '» با الگوی پروژه سازگار نیست.')
   return (name: string, headers: readonly string[], accept: (cells: string[], row: number) => void) => {
     const sheet = book.getWorksheet(name)

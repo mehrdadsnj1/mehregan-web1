@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { useAuth } from '../stores/auth'
 import { canReview } from '../engines/approvalRules'
-import { byDay, isUnplanned, samePlace, stages } from '../engines/dailyReportRules'
+import { activityPlace, byDay, isUnplanned, stages } from '../engines/dailyReportRules'
 import type { ReviewWorkspace, VarianceRow } from '../services/approvals'
 import { openApprovals } from '../services/adapters'
 import type { DailyReport } from '../types/dailyReport'
@@ -23,11 +23,10 @@ export function varianceStatus(row: VarianceRow) {
 export function activityRows(data: ReviewWorkspace, r: DailyReport) {
   return r.taskLogs.map((log) => {
     const task = data.tasks.find((t) => t.task.id === log.taskId)?.task
-    const location = data.places.find((p) => samePlace(p, log.location))
     return {
       ...log,
       title: fa(task?.name || log.title || log.description),
-      place: location?.label ?? fa(log.location.unitId),
+      place: activityPlace(data.places, log.location, task?.spaceName),
       unplanned: isUnplanned(log),
       billable: log.status === 'completed' && log.contractorId !== 'site',
     }

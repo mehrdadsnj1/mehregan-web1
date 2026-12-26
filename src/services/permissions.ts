@@ -1,3 +1,4 @@
+import { hasOwn } from '../utils/browser'
 import { roleLabels, type Permission, type Role, type RoleId, type RoleKey } from '../types/rbac'
 
 export const modules = [
@@ -30,7 +31,7 @@ export function permissionCatalog(): Permission[] {
   return list
 }
 export function builtIn(id: RoleId): id is RoleKey {
-  return Object.hasOwn(roleLabels, id)
+  return hasOwn(roleLabels, id)
 }
 export function protectedPermission(permission: string) {
   return /^(settings|rbac|users|backup)\./.test(permission)

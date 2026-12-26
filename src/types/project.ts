@@ -1,6 +1,7 @@
 import type { RoleId } from './rbac'
 import type { DependencyType, MaterialAmount, Quantity, SpaceType } from './wbs'
 
+export const setupVersion = 8
 export type JalaliDate = `${number}/${number}/${number}`
 export type ExecutionMode = 'serial' | 'parallel'
 
@@ -25,6 +26,9 @@ export interface Project {
   unitTypes: UnitType[]
   floorGroups: FloorGroup[]
   boq: BoqLine[]
+  selectionHash?: string
+  matrixRevision?: number
+  boqOverrides?: BoqOverride[]
 }
 
 export interface UnitType {
@@ -36,10 +40,21 @@ export interface UnitType {
   spaces: UnitSpace[]
 }
 
-export interface UnitSpace {
+export interface FloorTypeSpace {
   id: string
-  type?: SpaceType
   name: string
+  sortOrder: number
+}
+
+export interface SpaceActivitySelection {
+  floorTypeId: string
+  spaceId: string
+  wbsActivityId: string
+}
+
+export interface UnitSpace extends Pick<FloorTypeSpace, 'id' | 'name'> {
+  sortOrder?: number
+  type?: SpaceType
   number: number
   wbsItemIds: string[]
 }
@@ -73,11 +88,17 @@ export interface TaskLocation {
   spaceId: string
 }
 
+export interface BoqOverride extends TaskLocation {
+  wbsItemId: string
+  quantity: Quantity
+}
+
 export type ProjectTask = {
   id: string
   projectId: string
   name: string
   location: TaskLocation
+  spaceName?: string
   volume: Quantity
   dailyRate: number
   crews: number

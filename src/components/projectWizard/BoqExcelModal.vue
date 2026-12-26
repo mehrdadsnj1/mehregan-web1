@@ -3,11 +3,13 @@ import { FileDown, FileUp, FileSpreadsheet } from 'lucide-vue-next'
 import type { Wizard } from '../../composables/useProjectWizard'
 import { useBoqExcel } from '../../composables/useBoqExcel'
 import BaseButton from '../ui/BaseButton.vue'
+import BoqExecutionPreview from './BoqExecutionPreview.vue'
 import BaseModal from '../ui/BaseModal.vue'
 import { fa } from '../../utils/persian'
 const { wizard } = defineProps<{ wizard: Wizard }>()
-const { editable } = wizard
-const { working, error, preview, filename, open, choose, apply, download } = useBoqExcel(wizard)
+const { editable, wbs, draft } = wizard
+const { working, error, invalid, changes, preview, filename, open, choose, apply, download, review } =
+  useBoqExcel(wizard)
 function change(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
@@ -30,6 +32,9 @@ function change(e: Event) {
       <BaseButton variant="outline" :disabled="working" @click="download"
         ><FileDown :size="16" />دانلود فایل خام اکسل متره</BaseButton
       >
+      <BaseButton variant="outline" :disabled="working || !draft.boq.length" @click="review"
+        >پیش‌نمایش واحدها</BaseButton
+      >
       <label v-if="editable" class="relative">
         <input
           type="file"
@@ -49,30 +54,31 @@ function change(e: Event) {
     <p v-if="working && !open" role="status">در حال ساخت فایل…</p>
     <p v-if="error && !open" role="alert" class="text-danger">{{ error }}</p>
   </div>
-  <BaseModal v-model="open" title="پیش‌نمایش متره اکسل">
-    <p class="mb-3 truncate text-muted" dir="auto">{{ filename }}</p>
+  <BaseModal v-model="open" title="پیش‌نمایش متره واحدها" class="!w-[min(94vw,1050px)]">
     <p v-if="working" role="status">در حال بررسی فایل…</p>
     <p v-if="error" role="alert" class="text-danger">{{ error }}</p>
-    <template v-if="preview.length">
-      <strong>{{ fa(preview.length) }} مقدار برای اعمال در پیش‌نویس</strong>
-      <div class="my-4 max-h-[45vh] overflow-auto rounded-lg border">
-        <div
-          v-for="(row, i) in preview"
-          :key="i"
-          class="flex items-center justify-between gap-3 border-b p-3 text-xs"
-        >
-          <span>{{ row.label }}</span>
-          <b class="shrink-0" :class="row.quantity.value ? 'text-primary' : 'text-danger'">
-            {{ row.quantity.value ? fa(row.quantity.value) + ' ' + row.quantity.unit : 'پاک کردن' }}
-          </b>
+    <template v-if="preview">
+      <details v-if="changes.length" class="mb-4 text-sm">
+        <summary class="cursor-pointer truncate text-primary">
+          {{ fa(changes.length) }} تغییر در مقادیر پایه · {{ filename }}
+        </summary>
+        <div class="mt-2 max-h-36 overflow-auto rounded-lg border">
+          <div v-for="(row, i) in changes" :key="i" class="flex justify-between gap-3 border-b p-2 text-xs">
+            <span>{{ row.label }}</span>
+            <b :class="row.quantity.value ? 'text-primary' : 'text-danger'">
+              {{ row.quantity.value ? fa(row.quantity.value) + ' ' + row.quantity.unit : 'پاک کردن' }}
+            </b>
+          </div>
         </div>
-      </div>
+      </details>
+      <BoqExecutionPreview v-if="open" :project="preview" :wbs="wbs" :editable="editable" />
+      <p v-if="invalid" role="alert" class="mt-2 text-sm text-danger">{{ invalid }}</p>
     </template>
     <div class="mt-4 flex justify-end gap-2">
       <BaseButton variant="ghost" @click="open = false">انصراف</BaseButton>
-      <BaseButton v-if="editable && preview.length" :disabled="working || !!error" @click="apply"
-        >اعمال مقادیر متره</BaseButton
-      >
+      <BaseButton v-if="editable && preview" :disabled="working || !!error || !!invalid" @click="apply">
+        اعمال مقادیر متره
+      </BaseButton>
     </div>
   </BaseModal>
 </template>

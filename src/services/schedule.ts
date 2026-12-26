@@ -1,7 +1,10 @@
+import { uuid } from '../utils/crypto'
+import { cloneData } from '../utils/browser'
 import { expandProject } from '../engines/scheduler'
-import { anchor, validateExecution, validateIdentity, type SetupProject } from '../engines/projectWizard'
+import { anchor, locationTypes, validateExecution, validateIdentity, type SetupProject } from '../engines/projectWizard'
 import { validateBoq } from '../engines/boq'
-import type { Project, ProjectTask, TaskDependency } from '../types/project'
+import { assertProtectedMatrix, conflict } from '../engines/boqExpansion'
+import type { Project, ProjectTask, SpaceActivitySelection, TaskDependency, TaskLocation } from '../types/project'
 import type { WbsLibrary } from '../types/wbs'
 import type { Actor } from '../types/rbac'
 import { inspect, transaction, type Database } from './mockDb'
@@ -12,21 +15,61 @@ export interface ScheduleContext extends WbsLibrary {
   tasks: ProjectTask[]
   manualLinks: TaskDependency[]
   protectedIds: string[]
+  protectedSpaceIds?: string[]
+  protectedSelections?: SpaceActivitySelection[]
 }
 
 function operationalReferences(db: Database, tasks: ProjectTask[]) {
   return [
     ...tasks.filter((t) => t.progressPercent || t.spaceReady || t.availableFrom).map((t) => t.id),
+    ...db.projects.flatMap((p) => p.baseline?.activities.map((t) => t.id) ?? []),
     ...db.reports.flatMap((r) => r.taskLogs.map((t) => t.taskId)),
+    ...db.reports.flatMap((r) => r.media.flatMap((m) => m.taskId ? [m.taskId] : [])),
     ...db.workOrders.flatMap((w) => w.taskIds),
     ...db.rates.map((r) => r.taskId),
     ...db.statements.map((s) => s.taskId),
+    ...db.varianceDecisions.map((v) => v.taskId),
+    ...db.statementDeductions.map((d) => d.taskId),
     ...db.purchases.flatMap((p) => (p.taskId ? [p.taskId] : [])),
     ...db.transactions.flatMap((t) => (t.type === 'OUT' ? [t.taskId] : [])),
   ]
 }
 
+// Workers, photos and unplanned work may refer to a location with no scheduled activity.
+export function protectedReportSpaces(db: Database, saved: Project, next?: Project) {
+  const priorType = locationTypes(saved)
+  const nextType = next && locationTypes(next)
+  const keys = new Set<string>()
+  const selections = new Map<string, SpaceActivitySelection>()
+  const tasks = db.tasks.filter((t) => t.projectId === saved.id)
+  const scheduled = new Set(tasks.map((t) => t.id))
+  function protect(location: TaskLocation, wbsActivityId?: string) {
+    const type = priorType(location)
+    const space = type?.spaces.find((s) => s.id === location.spaceId)
+    if (!type || !space) return
+    if (nextType && nextType(location)?.id !== type.id)
+      throw conflict('PROTECTED_SPACE', 'حذف این طبقه یا واحد مجاز نیست. سوابق گزارش روزانه یا فعالیت دستی به آن وابسته است.')
+    keys.add(JSON.stringify([type.id, location.spaceId]))
+    if (wbsActivityId && space.wbsItemIds.includes(wbsActivityId)) {
+      const selection = { floorTypeId: type.id, spaceId: location.spaceId, wbsActivityId }
+      selections.set(JSON.stringify(selection), selection)
+    }
+  }
+  for (const task of tasks) if (task.source === 'manual') protect(task.location)
+  // Older drafts could drop a live task while the issued baseline still referred to its space.
+  for (const task of saved.baseline?.activities ?? [])
+    if (!scheduled.has(task.id)) protect(task.location, task.wbsItemId)
+  for (const report of db.reports) {
+    if (report.projectId !== saved.id) continue
+    for (const row of report.workerActivities) protect(row.location)
+    for (const row of report.taskLogs) if (!scheduled.has(row.taskId)) protect(row.location, row.wbsItemId)
+    for (const row of report.media) if (!row.taskId || !scheduled.has(row.taskId)) protect(row.location)
+  }
+  return { protectedSpaceIds: [...keys], protectedSelections: [...selections.values()] }
+}
+
 export function scheduleContext(db: Database, projectId: string): ScheduleContext {
+  const project = db.projects.find((p) => p.id === projectId)
   const tasks = db.tasks.filter((t) => t.projectId === projectId)
   const ids = new Set(tasks.map((t) => t.id))
   const manualLinks = db.dependencies.filter(
@@ -38,6 +81,7 @@ export function scheduleContext(db: Database, projectId: string): ScheduleContex
     links: db.links,
     tasks,
     manualLinks,
+    ...(project ? protectedReportSpaces(db, project) : { protectedSpaceIds: [], protectedSelections: [] }),
     protectedIds: [
       ...new Set(
         [...references, ...manualLinks.flatMap((d) => [d.predecessorTaskId, d.successorTaskId])].filter(
@@ -49,6 +93,7 @@ export function scheduleContext(db: Database, projectId: string): ScheduleContex
 }
 
 export function buildSchedule(project: SetupProject, context: ScheduleContext) {
+  assertProtectedMatrix(project, context)
   validateIdentity(project)
   validateBoq(project, context.wbs)
   validateExecution(project)
@@ -62,30 +107,12 @@ export function buildSchedule(project: SetupProject, context: ScheduleContext) {
   const ids = new Set(network.tasks.map((t) => t.id))
   const missing = context.protectedIds.find((id) => !ids.has(id))
   if (missing)
-    throw new Error(
+    throw conflict(
+      'PROTECTED_ACTIVITY',
       'حذف «' +
         previousTasks.get(missing)?.name +
         '» مجاز نیست. فعالیت به سوابق پروژه یا روابط دستی متصل است.',
     )
-  for (const task of network.tasks) {
-    if (
-      task.source === 'manual' &&
-      !project.floorGroups.some((group) =>
-        group.floors.some(
-          (f) =>
-            f.id === task.location.floorId &&
-            f.units.some(
-              (u) =>
-                u.id === task.location.unitId &&
-                project.unitTypes
-                  .find((type) => type.id === u.unitTypeId)
-                  ?.spaces.some((s) => s.id === task.location.spaceId),
-            ),
-        ),
-      )
-    )
-      throw new Error('محل فعالیت دستی «' + task.name + '» باید حفظ شود.')
-  }
   const plan = datedSchedule(project, network)
   const { schedule } = plan
   const date = anchor(project.startDate)
@@ -159,7 +186,7 @@ export function saveGantt(actor: Actor, version: string, change: GanttChange) {
     const plan = reviseGantt(
       project,
       network,
-      change.kind === 'create' ? { ...change, id: crypto.randomUUID() } : change,
+      change.kind === 'create' ? { ...change, id: uuid() } : change,
     )
     if (plan.tasks !== network.tasks) replaceSchedule(db, project.id, plan)
     return plan
@@ -174,15 +201,15 @@ export function publishSchedule(actor: Actor, version: string) {
     const issuedAt = new Date().toISOString()
     const signatureUrl = db.users.find((u) => u.id === actor.userId)?.signatureUrl
     project.baseline = {
-      id: crypto.randomUUID(),
+      id: uuid(),
       projectId: project.id,
       version: (project.baseline?.version ?? 0) + 1,
       revision: project.scheduleRevision ?? 0,
       durationDays: plan.durationDays,
       issuedAt,
       tasks: plan.schedule,
-      activities: structuredClone(network.tasks),
-      dependencies: structuredClone(network.dependencies),
+      activities: cloneData(network.tasks),
+      dependencies: cloneData(network.dependencies),
       approval: {
         role: actor.role,
         userId: actor.userId,

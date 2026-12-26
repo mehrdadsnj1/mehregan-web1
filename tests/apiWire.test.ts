@@ -101,6 +101,27 @@ describe('API wire values', () => {
     expect(fromWire('2026-04-15')).toBe('2026-04-15')
   })
 
+  it('preserves matrix metadata and exact override quantities including explicit suppression', () => {
+    const location = { floorId: '03', spaceId: '2026-04-15', wbsItemId: '007' }
+    const draft = {
+      matrixRevision: 4,
+      selectionHash: 'a'.repeat(64),
+      boqOverrides: [
+        { ...location, unitId: 'A', quantity: { unit: 'مترمربع', value: 0 } },
+        { ...location, unitId: 'B', quantity: { unit: 'مترمربع', value: 2.75 } },
+      ],
+    }
+    const wire = toWire(draft)
+    expect(wire).toEqual({
+      ...draft,
+      boqOverrides: [
+        { ...location, unitId: 'A', quantity: { unit: 'مترمربع', value: '0' } },
+        { ...location, unitId: 'B', quantity: { unit: 'مترمربع', value: '2.75' } },
+      ],
+    })
+    expect(fromWire(wire)).toStrictEqual(draft)
+  })
+
   it('rejects invalid numbers and wire amounts that would lose precision', () => {
     for (const amountRial of [0.1, '12', Number.MAX_SAFE_INTEGER + 1, Infinity]) {
       expect(() => fromWire({ amountRial })).toThrow(/ریالی/)

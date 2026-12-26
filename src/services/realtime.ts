@@ -1,7 +1,14 @@
 import type { QueryClient } from '@tanstack/vue-query'
 import { routes } from './adapters/api/routes'
 import { ApiError, apiClient } from './apiClient'
-import { wsUrl } from './config'
+import { apiBaseUrl, wsUrl as override } from './config'
+
+export function eventsUrl(base: string, origin = globalThis.location?.origin) {
+  if (!base || (base.startsWith('/') && !origin)) return ''
+  const url = new URL(base.replace(/\/+$/, '') + '/events', origin)
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+  return url.href
+}
 
 type Activity = { userId: string; activity: string }
 type Snapshot = { activities: Activity[]; revision: string }
@@ -55,6 +62,7 @@ export function connectApiActivity(
   title: string,
   receive: (id: string, name: string) => void,
 ) {
+  const wsUrl = override || eventsUrl(apiBaseUrl)
   const activity = userId ? title : ''
   const peers = new Set<string>()
   let socket: WebSocket | undefined
@@ -81,6 +89,15 @@ export function connectApiActivity(
     polling = undefined
     revision = undefined
   }
+  function closeSocket(previous: WebSocket | undefined) {
+    if (!previous) return
+    if (previous.readyState === 0) {
+      // Closing while CONNECTING makes Chromium emit a console error; wait for open then close cleanly.
+      previous.onopen = () => previous.close()
+      return
+    }
+    previous.close()
+  }
   function stop() {
     connections.delete(stop)
     clearTimeout(reconnectTimer)
@@ -88,7 +105,7 @@ export function connectApiActivity(
     stopPolling()
     const previous = socket
     socket = undefined
-    previous?.close()
+    closeSocket(previous)
   }
 
   async function poll(signal: AbortSignal) {
@@ -117,7 +134,7 @@ export function connectApiActivity(
     clearTimeout(readyTimer)
     const previous = socket
     socket = undefined
-    previous?.close()
+    closeSocket(previous)
     if (!polling) {
       polling = new AbortController()
       void poll(polling.signal)

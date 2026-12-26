@@ -253,10 +253,10 @@ describe('Step 3.8 — Contractor Virtual vs. Actual Statements & Reconciliation
     ).rejects.toThrow()
   })
 
-  it('preserves backup/restore compatibility for v7 and legacy snapshots and migrates setupVersion 6 -> 7', async () => {
+  it('preserves backup/restore compatibility for v8 and legacy snapshots and migrates setupVersion 6 -> 8', async () => {
     const admin = asRole('systemAdmin')
     const snap = await createSnapshot(admin, ['statements', 'users'])
-    expect(snap.setupVersion).toBe(7)
+    expect(snap.setupVersion).toBe(8)
     expect(snap.data.statementDeductions).toEqual([])
 
     // Simulate legacy v6 snapshot (missing statementDeductions and missing statements.read on PC/Admin)
@@ -292,7 +292,7 @@ describe('Step 3.8 — Contractor Virtual vs. Actual Statements & Reconciliation
     vi.stubGlobal('localStorage', store)
     vi.resetModules()
     const reloaded = await import('../src/services/mockDb')
-    expect(reloaded.inspect().setupVersion).toBe(7)
+    expect(reloaded.inspect().setupVersion).toBe(8)
     expect(
       reloaded
         .inspect()

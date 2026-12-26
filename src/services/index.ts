@@ -1,3 +1,4 @@
+import { cloneData } from '../utils/browser'
 import type { Actor } from '../types/rbac'
 import { computed, ref } from 'vue'
 import { useQuery, useQueryClient, useMutation, type QueryClient } from '@tanstack/vue-query'
@@ -71,7 +72,7 @@ export function connectCache(cache: QueryClient) {
     }
   }
   return subscribe((data, keys) => {
-    for (const key of keys) cache.setQueryData(['mehregan', key], structuredClone(data[key]))
+    for (const key of keys) cache.setQueryData(['mehregan', key], cloneData(data[key]))
     if (
       keys.some((key) =>
         [

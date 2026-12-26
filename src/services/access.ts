@@ -1,3 +1,4 @@
+import { uuid } from '../utils/crypto'
 import { type Actor, type Role, type RoleId, type User, roleLabels } from '../types/rbac'
 import { pages } from '../router/pages'
 import { allowed, builtIn, modules, normalizeRole } from './permissions'
@@ -110,7 +111,7 @@ export async function createUser(actor: Actor, input: CreateUserInput): Promise<
     if (data.users.some((u) => normalizeUsername(u.username ?? '') === username))
       throw new Error('این نام کاربری قبلاً ثبت شده است.')
 
-    const id = `user:${crypto.randomUUID()}`
+    const id = `user:${uuid()}`
     const created: User = {
       id,
       fullName,
@@ -218,7 +219,7 @@ export async function createRole(actor: Actor, name: string) {
     if (!name.trim() || data.roles.some((r) => r.name === name.trim()))
       throw new Error('نام نقش خالی یا تکراری است.')
     const role: Role = {
-      id: `custom:${crypto.randomUUID()}`,
+      id: `custom:${uuid()}`,
       name: name.trim(),
       landing: 'profile',
       permissionIds: [],

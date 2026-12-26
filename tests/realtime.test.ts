@@ -106,8 +106,8 @@ it('polls through repeated socket failures, backs off exponentially and stops po
   expect(sockets).toHaveLength(4)
 })
 
-it('polls when no socket URL is configured and recovers after an offline interval', async () => {
-  config.wsUrl = ''
+it('polls when WebSocket is unavailable and recovers after an offline interval', async () => {
+  vi.stubGlobal('WebSocket', undefined)
   const post = vi
     .spyOn(apiClient, 'post')
     .mockRejectedValueOnce(new Error('offline'))
@@ -150,7 +150,7 @@ it('times out a silent socket and cancels polling and retries on session changes
 })
 
 it('reconciles permissions and stops polling if the project is no longer accessible', async () => {
-  config.wsUrl = ''
+  vi.stubGlobal('WebSocket', undefined)
   const post = vi
     .spyOn(apiClient, 'post')
     .mockRejectedValue(new ApiError(403, { code: 'FORBIDDEN', message: 'دسترسی ندارید.' }))
@@ -159,4 +159,17 @@ it('reconciles permissions and stops polling if the project is no longer accessi
   expect(post).toHaveBeenCalledOnce()
   expect(cache.getQueryState(users)?.isInvalidated).toBe(true)
   expect(cache.getQueryState(first)?.isInvalidated).toBe(false)
+})
+
+it.each([
+  ['/api/v1', 'http://192.168.1.10:5173', 'ws://192.168.1.10:5173/api/v1/events'],
+  ['/api/v1/', 'https://app.test', 'wss://app.test/api/v1/events'],
+  ['http://192.168.1.10:3000/api/v1', 'http://app.test', 'ws://192.168.1.10:3000/api/v1/events'],
+  ['https://example.com/api/v1', 'https://app.test', 'wss://example.com/api/v1/events'],
+])('connects through %s from %s without an override', (base, origin, expected) => {
+  vi.stubGlobal('location', { origin })
+  config.wsUrl = ''
+  config.apiBaseUrl = base
+  connectApiActivity('p', 'self', 'پروژه', receive)
+  expect(sockets[0]?.url).toBe(expected)
 })

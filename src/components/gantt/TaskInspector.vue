@@ -5,6 +5,7 @@ import type { Project, TaskDependency } from '../../types/project'
 import type { GanttChange, TaskLink } from '../../engines/gantt'
 import { newTaskId, touchesTask } from '../../engines/gantt'
 import { floorLabel, projectFloors, type Activity } from '../../engines/ganttLayout'
+import { spaceLabel } from '../../engines/boq'
 import { fa } from '../../utils/persian'
 import { useAuth } from '../../stores/auth'
 import BaseDrawer from '../ui/BaseDrawer.vue'
@@ -49,7 +50,7 @@ const spaces = computed(() => {
   return (
     props.project.unitTypes
       .find((t) => t.id === unit?.unitTypeId)
-      ?.spaces.map((s) => ({ label: fa(s.name + ' ' + s.number), value: s.id })) ?? []
+      ?.spaces.map((s) => ({ label: fa(spaceLabel(s)), value: s.id })) ?? []
   )
 })
 const spaceId = ref(spaces.value[0]?.value ?? '')

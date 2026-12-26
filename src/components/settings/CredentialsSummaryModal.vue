@@ -4,7 +4,7 @@ import { Check, Copy, KeyRound } from 'lucide-vue-next'
 import BaseModal from '../ui/BaseModal.vue'
 import BaseButton from '../ui/BaseButton.vue'
 import StatusBadge from '../ui/StatusBadge.vue'
-import { copyToClipboard } from '../../utils/password'
+import { copyText } from '../../utils/clipboard'
 import type { CredentialsHandoff } from '../../services/access'
 
 const open = defineModel<boolean>({ required: true })
@@ -26,7 +26,7 @@ async function copyAll() {
     `نام کاربری: ${props.credentials.username}`,
     `رمز عبور اولیه: ${props.credentials.password}`,
   ].join('\n')
-  const ok = await copyToClipboard(text)
+  const ok = await copyText(text)
   if (ok) copied.value = true
   else copyError.value = 'کپی خودکار در این مرورگر در دسترس نیست؛ لطفاً متن را دستی کپی کنید.'
 }

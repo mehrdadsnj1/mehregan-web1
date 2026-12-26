@@ -31,15 +31,18 @@ const spaces = computed(() =>
     />
     <BaseSelect
       label="واحد"
+      :disabled="!location.floorId"
       :model-value="location.unitId"
       :options="[{ value: '', label: 'انتخاب واحد' }, ...units]"
       @update:model-value="location = { ...location, unitId: $event ?? '', spaceId: '' }"
     />
     <div class="col-span-2">
       <BaseSelect
-        v-model="location.spaceId"
         label="فضا"
+        :model-value="location.spaceId"
+        :disabled="!location.unitId"
         :options="[{ value: '', label: 'انتخاب فضا' }, ...spaces]"
+        @update:model-value="location = { ...location, spaceId: $event ?? '' }"
       />
     </div>
   </div>

@@ -183,6 +183,7 @@ describe('OpenAPI 3.1 contract', () => {
     ]
     const versioned = [
       'importWbs',
+      'parseBoq',
       'createProject',
       'publishProject',
       'saveGantt',
@@ -212,6 +213,62 @@ describe('OpenAPI 3.1 contract', () => {
           expect.objectContaining({ name: 'If-Match', required: false }),
         )
     }
+  })
+
+  it('requires a revision-bound BOQ dry run and matrix metadata on every draft submission', () => {
+    const matrix = { required: expect.arrayContaining(['selectionHash', 'matrixRevision']) }
+    for (const id of ['createProject', 'publishProject', 'exportBoq']) {
+      const op = operations.find((entry) => entry.operationId === id)!
+      expect(op.requestBody?.content['application/json']?.schema, id).toMatchObject(matrix)
+    }
+    const preview = operations.find((entry) => entry.operationId === 'parseBoq')!
+    expect(preview.parameters).toContainEqual({
+      name: 'dryRun',
+      in: 'query',
+      required: true,
+      schema: { type: 'boolean', const: true },
+    })
+    expect(preview.parameters.some((p) => p.name === 'Idempotency-Key')).toBe(false)
+    expect(preview.requestBody?.content['multipart/form-data']?.schema).toMatchObject({
+      required: ['file', 'project'],
+      properties: {
+        project: {
+          type: 'string',
+          contentMediaType: 'application/json',
+          contentSchema: { $ref: '#/components/schemas/Project', ...matrix },
+        },
+      },
+    })
+    expect(response.parse(preview.responses['200']).content?.['application/json']?.schema).toEqual({
+      type: 'array',
+      items: { $ref: '#/components/schemas/BoqChange' },
+    })
+  })
+
+  it('keeps template and sparse execution identities separate and legacy projects readable', () => {
+    const schemas = api.components.schemas
+    expect(schemas.Project).toMatchObject({
+      properties: {
+        selectionHash: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+        matrixRevision: { type: 'integer', minimum: 1 },
+        boq: { items: { $ref: '#/components/schemas/BoqLine' } },
+        boqOverrides: { items: { $ref: '#/components/schemas/BoqOverride' } },
+      },
+    })
+    for (const key of ['selectionHash', 'matrixRevision', 'boqOverrides'])
+      expect(schemas.Project?.required).not.toContain(key)
+    expect(schemas.UnitSpace).toMatchObject({
+      properties: { sortOrder: { type: 'integer', minimum: 0 }, wbsItemIds: { uniqueItems: true } },
+    })
+    expect(schemas.BoqLine?.required).toEqual(['unitTypeId', 'spaceId', 'wbsItemId', 'quantity'])
+    expect(schemas.BoqOverride).toMatchObject({
+      required: ['floorId', 'unitId', 'spaceId', 'wbsItemId', 'quantity'],
+      properties: { quantity: { $ref: '#/components/schemas/Quantity' } },
+    })
+    expect(schemas.SetupVersion).toMatchObject({ minimum: 1, maximum: 8 })
+    expect(schemas.Snapshot).toMatchObject({
+      properties: { version: { const: 1 }, setupVersion: { $ref: '#/components/schemas/SetupVersion' } },
+    })
   })
 
   it('defines typed success payloads, multipart imports, binary workbooks and Persian error responses', () => {

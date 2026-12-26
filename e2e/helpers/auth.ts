@@ -1,4 +1,7 @@
 import { expect, type Page } from '@playwright/test'
+import { registerChildContext } from '../fixtures'
+
+const isApiE2e = process.env.VITE_DATA_SOURCE === 'api'
 
 export const landing = {
   admin: 'settings',
@@ -24,6 +27,16 @@ export async function login(page: Page, account: Account) {
 }
 
 export async function operator(page: Page, account: Account) {
+  if (isApiE2e) {
+    const parent = page.context()
+    const baseURL = new URL('./', page.url()).toString()
+    const viewport = page.viewportSize() ?? { width: 1440, height: 900 }
+    const child = await parent.browser()!.newContext({ baseURL, viewport })
+    registerChildContext(parent, child)
+    const tab = await child.newPage()
+    await login(tab, account)
+    return tab
+  }
   const tab = await page.context().newPage()
   await login(tab, account)
   return tab

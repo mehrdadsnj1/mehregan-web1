@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { mediaSrc } from '../../services/mediaUrl'
 import { computed } from 'vue'
 import { ClipboardCheck, Image, Users, Check } from 'lucide-vue-next'
 import type { DailyReport } from '../../types/dailyReport'
 import { taskStatusLabels } from '../../types/dailyReport'
-import { reportDocuments, editable, samePlace, stages } from '../../engines/dailyReportRules'
+import { activityPlace, reportDocuments, editable, stages } from '../../engines/dailyReportRules'
 import type { TaskLocation } from '../../types/project'
 import type { DailyWorkspace } from '../../services/dailyReports'
 import { fa } from '../../utils/persian'
@@ -20,7 +21,10 @@ const moves = computed(() =>
 const engineers = computed(() =>
   props.report.engineerIds.map((id) => props.data.people.find((p) => p.value === id)?.label || id),
 )
-const place = (l: TaskLocation) => props.data.places.find((p) => samePlace(p, l))?.label ?? fa(l.unitId)
+function place(location: TaskLocation, taskId?: string) {
+  const task = taskId ? props.data.tasks.find((r) => r.task.id === taskId)?.task : undefined
+  return activityPlace(props.data.places, location, task?.spaceName)
+}
 const item = (id: string) => props.data.items.find((i) => i.id === id)?.name ?? id
 const roles = ['سرپرست کارگاه', 'مدیر اجرایی', 'مدیر کنترل پروژه']
 </script>
@@ -75,7 +79,7 @@ const roles = ['سرپرست کارگاه', 'مدیر اجرایی', 'مدیر �
             log.title ?? data.tasks.find((r) => r.task.id === log.taskId)?.task.name ?? log.description
           }}</strong
         >
-        <span>{{ place(log.location) }}</span>
+        <span>{{ place(log.location, log.taskId) }}</span>
         <b>{{ fa(log.quantity.value) }} {{ log.quantity.unit }} · {{ taskStatusLabels[log.status] }}</b>
         <span
           >{{ log.trade }} · {{ log.contractorName }} · {{ fa(log.workerCount) }} نفر ·
@@ -129,12 +133,12 @@ const roles = ['سرپرست کارگاه', 'مدیر اجرایی', 'مدیر �
       <div class="grid gap-3" :class="!full && 'grid-cols-2'">
         <figure v-for="m in report.media" :key="m.id">
           <img
-            :src="m.imageUrl"
+            :src="mediaSrc(m.imageUrl)"
             :alt="m.caption"
             class="w-full rounded-md object-cover"
             :class="!full && 'aspect-video'"
           />
-          <figcaption class="mt-1 text-xs">{{ m.caption }} · {{ place(m.location) }}</figcaption>
+          <figcaption class="mt-1 text-xs">{{ m.caption }} · {{ place(m.location, m.taskId) }}</figcaption>
         </figure>
       </div>
     </BaseCard>

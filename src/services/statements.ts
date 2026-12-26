@@ -1,6 +1,8 @@
+import { uuid } from '../utils/crypto'
 import { Decimal } from 'decimal.js'
 import { isValidJalaaliDate } from 'jalaali-js'
 import { latinDigits } from '../utils/persian'
+import { locationLookup } from '../engines/taskLocations'
 import {
   compareStatementLine,
   computeStatementMetrics,
@@ -59,25 +61,6 @@ function validJalali(value: string): value is JalaliDate {
   return isValidJalaaliDate(y, m, d)
 }
 
-function floorLabelOf(db: Database, projectId: string, floorId: string) {
-  const project = db.projects.find((p) => p.id === projectId)
-  for (const group of project?.floorGroups ?? []) {
-    const floor = group.floors.find((f) => f.id === floorId)
-    if (floor) return floor.label || `طبقه ${floor.number}`
-  }
-  return floorId
-}
-
-function unitLabelOf(db: Database, projectId: string, floorId: string, unitId: string) {
-  const project = db.projects.find((p) => p.id === projectId)
-  for (const group of project?.floorGroups ?? []) {
-    const floor = group.floors.find((f) => f.id === floorId)
-    const unit = floor?.units.find((u) => u.id === unitId)
-    if (unit) return unit.label
-  }
-  return unitId
-}
-
 export function openStatements(actor: Actor): ReturnType<typeof statementWorkspace> & {revision?: number} {
   return statementWorkspace(actor)
 }
@@ -86,6 +69,7 @@ function statementWorkspace(actor: Actor) {
   const db = inspect()
   requireSupply(db, actor, 'statements.read')
   const { projectId } = actor
+  const locate = locationLookup(db.projects.find((p) => p.id === projectId)!)
   const userName = (id?: string) => db.users.find((u) => u.id === id)?.fullName ?? id ?? '—'
 
   const projectStatements = db.statements.filter((s) => s.projectId === projectId)
@@ -99,15 +83,13 @@ function statementWorkspace(actor: Actor) {
     const contractor = db.contractors.find((c) => c.id === vd.contractorId)
     const task = db.tasks.find((t) => t.id === vd.taskId)
     const item = db.items.find((i) => i.id === vd.itemId)
-    const floorLabel = floorLabelOf(db, projectId, vd.floorId)
-    const unitLabel = unitLabelOf(db, projectId, vd.floorId, vd.unitId)
     return {
       varianceDecisionId: vd.id,
       contractorId: vd.contractorId,
       contractorName: contractor?.name ?? vd.contractorId,
       taskId: vd.taskId,
       activityName: task?.name ?? vd.taskId,
-      placeLabel: `${floorLabel} · ${unitLabel}`,
+      placeLabel: locate(vd, task?.spaceName).label,
       itemId: vd.itemId,
       materialName: item?.name ?? vd.itemId,
       unit: vd.unit,
@@ -132,10 +114,12 @@ function statementWorkspace(actor: Actor) {
     const contractor = db.contractors.find((c) => c.id === s.contractorId)
     const task = db.tasks.find((t) => t.id === s.taskId)
     const wbs = task?.source === 'wbs' ? db.wbs.find((w) => w.id === task.wbsItemId) : undefined
-    const floorId = task?.location.floorId ?? ''
-    const unitId = task?.location.unitId ?? ''
-    const floorLabel = floorId ? floorLabelOf(db, projectId, floorId) : '—'
-    const unitLabel = unitId ? unitLabelOf(db, projectId, floorId, unitId) : '—'
+    const log = !task
+      ? db.reports.find((r) => r.projectId === projectId && r.id === s.virtual.reportId)
+          ?.taskLogs.find((l) => l.id === s.virtual.taskLogId && l.taskId === s.taskId)
+      : undefined
+    const location = task?.location ?? log?.location
+    const place = location && locate(location, task?.spaceName)
     const linkedDeductions = deductions.filter(
       (d) =>
         (s.status === 'finalApproved' && s.final.deductionIds?.includes(d.deduction?.id ?? '')) ||
@@ -165,12 +149,12 @@ function statementWorkspace(actor: Actor) {
       trade: contractor?.trade ?? '—',
       specialty: wbs?.kind === 'activity' ? (wbs.specialty ?? contractor?.trade ?? 'عمومی') : (contractor?.trade ?? 'عمومی'),
       wbsCode: wbs?.code ?? '—',
-      activityName: task?.name ?? s.taskId,
-      floorId,
-      floorLabel,
-      unitId,
-      unitLabel,
-      placeLabel: floorId && unitId ? `${floorLabel} · ${unitLabel}` : '—',
+      activityName: task?.name ?? log?.title ?? s.taskId,
+      floorId: location?.floorId ?? '',
+      floorLabel: place?.floor ?? '—',
+      unitId: location?.unitId ?? '',
+      unitLabel: place?.unit ?? '—',
+      placeLabel: place?.label ?? '—',
       linkedDeductions,
       unpricedDeductionCount,
       confirmedDeductionRial,
@@ -323,7 +307,7 @@ export function upsertStatementDeduction(actor: Actor, input: DeductionInput) {
       throw new Error('این کسر مصالح در صورت‌وضعیت نهایی قفل شده و قابل ویرایش نیست.')
 
     const record: StatementDeduction = {
-      id: existing?.id ?? crypto.randomUUID(),
+      id: existing?.id ?? uuid(),
       projectId: actor.projectId,
       varianceDecisionId: decision.id,
       contractorId: decision.contractorId,

@@ -10,7 +10,7 @@ export interface WbsPreview {
 
 type Local = typeof import('./mock')
 type Result<K extends keyof Local> = Awaited<ReturnType<Local[K]>>
-type Args<K extends keyof Local> = K extends 'exportBoq' | 'parseBoq'
+type Args<K extends keyof Local> = K extends 'exportBoq'
   ? [...Parameters<Local[K]>, actor: Actor]
   : K extends 'operationalSchedule'
     ? []

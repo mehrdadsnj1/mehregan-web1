@@ -3,7 +3,7 @@ import type { Actor } from '../types/rbac'
 import type { Database } from './mockDb'
 import { allowed } from './permissions'
 import { operationalSchedule } from './schedule'
-import { floorLabel, projectFloors } from '../engines/ganttLayout'
+import { locationLookup, placeLabel } from '../engines/taskLocations'
 import { fa } from '../utils/persian'
 
 export function canSupply(db: Database, actor: Actor, permission: string) {
@@ -49,18 +49,14 @@ export function extraAllocations(db: Database) {
 }
 export function supplyChoices(db: Database, actor: Actor, extras: ReturnType<typeof extraAllocations> = []) {
   const project = db.projects.find((p) => p.id === actor.projectId)!
-  const floors = projectFloors(project)
+  const locate = locationLookup(project)
   const tasks = [...operationalSchedule(db), ...extras]
     .filter((r) => r.task.projectId === project.id)
     .map(({ task, timing }) => {
-      const { floorId, unitId, spaceId } = task.location
-      const floor = floors.find((f) => f.id === floorId)
-      const unit = floor?.units.find((u) => u.id === unitId)
-      const space = project.unitTypes
-        .find((t) => t.id === unit?.unitTypeId)
-        ?.spaces.find((s) => s.id === spaceId)
-      const location = fa([floor ? floorLabel(floor) : floorId, unit?.label || unitId].join(' · '))
-      const activity = fa([task.name, space && space.name + ' ' + space.number].filter(Boolean).join(' · '))
+      const { floorId, unitId } = task.location
+      const { floor, unit, space } = locate(task.location, 'spaceName' in task ? task.spaceName : undefined)
+      const location = placeLabel(floor, unit)
+      const activity = fa([task.name, space].filter(Boolean).join(' · '))
       return {
         value: task.id,
         label: location + ' · ' + activity,

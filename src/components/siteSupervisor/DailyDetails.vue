@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { uuid } from '../../utils/crypto'
 import { computed } from 'vue'
 import { Plus, Trash2 } from 'lucide-vue-next'
 import type { DailyReport, WorkerAttendance } from '../../types/dailyReport'
@@ -17,7 +18,7 @@ const people = computed(() => props.data.people.filter((p) => !props.draft.engin
 const workers = computed(() => props.draft.attendance.map((w) => ({ value: w.workerId, label: w.name })))
 function worker() {
   props.draft.attendance.push({
-    workerId: crypto.randomUUID(),
+    workerId: uuid(),
     name: '',
     arrivalTime: '07:00',
     departureTime: '16:00',

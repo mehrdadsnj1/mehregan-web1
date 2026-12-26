@@ -1,5 +1,6 @@
 import { computed, type Ref } from 'vue'
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
+import { uuid } from '../utils/crypto'
 import { buildSchedule } from '../services/schedule'
 import type { openSetup } from '../services/projects'
 import { publishProject } from '../services/adapters'
@@ -23,7 +24,7 @@ export function useProjectSchedule(session: Ref<ReturnType<typeof openSetup>>) {
   const { mutateAsync, isPending: busy } = useMutation({
     mutationFn: () => {
       const { draft, create, version } = session.value
-      return publishProject(auth.actor, JSON.parse(JSON.stringify(draft)), create, version)
+      return publishProject(auth.actor, JSON.parse(JSON.stringify(draft)), create, version, uuid())
     },
     onSuccess: () => cache.invalidateQueries({ queryKey: ['mehregan'] }),
   })

@@ -1,5 +1,6 @@
 import { Decimal } from 'decimal.js'
-import type { CrewRecommendation, Floor, FloorGroup, Project, ProjectTask, TaskDependency } from '../types/project'
+import { expandBoq, floorUnits, type ExpandedBoqLine } from './boqExpansion'
+import type { CrewRecommendation, Project, ProjectTask, TaskDependency } from '../types/project'
 import type { MasterWbsDependency, MasterWbsItem, MasterWbsResourceRule } from '../types/wbs'
 
 export function calculateDuration(volume: number, dailyRate: number, crewCount: number): number {
@@ -39,16 +40,6 @@ interface ExpansionOptions {
   manualLinks?: readonly Omit<TaskDependency, 'source'>[]
 }
 
-function floorUnits(floor: Floor, group: FloorGroup) {
-  if (floor.units.length) return floor.units
-  return group.unitsPerFloor.flatMap(({ unitTypeId, count }) => {
-    if (!Number.isSafeInteger(count) || count < 0) throw new RangeError('Invalid unit count')
-    return Array.from({ length: count }, (_, i) => ({
-      id: JSON.stringify([floor.id, unitTypeId, i]), unitTypeId,
-    }))
-  })
-}
-
 export function expandProject(
   project: Project,
   wbs: readonly MasterWbsItem[],
@@ -57,6 +48,14 @@ export function expandProject(
 ): Network {
   const activities = new Map(wbs.map(item => [item.id, item]))
   const unitTypes = new Map(project.unitTypes.map(type => [type.id, type]))
+  const volumes = new Map<string, ExpandedBoqLine[]>()
+  for (const row of expandBoq(project, true)) {
+    if (row.quantity.value === 0) continue
+    const key = JSON.stringify([row.floorId, row.unitId])
+    const rows = volumes.get(key) ?? []
+    rows.push(row)
+    volumes.set(key, rows)
+  }
   const tasks: ProjectTask[] = []
   const edges = new Map<string, TaskDependency>()
   const lastCrew = new Map<string, ProjectTask[]>()
@@ -80,8 +79,7 @@ export function expandProject(
     if (!unitType) throw new Error('Unknown unit type: ' + unitTypeId)
     const unitTasks: ProjectTask[] = []
     const crews = new Map<string, ProjectTask[]>()
-    for (const line of project.boq) {
-      if (line.unitTypeId !== unitTypeId) continue
+    for (const line of volumes.get(JSON.stringify([floorId, unitId])) ?? []) {
       const item = activities.get(line.wbsItemId)
       const space = unitType.spaces.find(s => s.id === line.spaceId)
       if (item?.kind !== 'activity' || !space?.wbsItemIds.includes(item.id) || item.unit !== line.quantity.unit) {
@@ -93,7 +91,7 @@ export function expandProject(
       const task: ProjectTask = {
         id: JSON.stringify([project.id, floorId, unitId, space.id, item.id]),
         projectId: project.id, source: 'wbs', wbsItemId: item.id, name: item.name,
-        location: { floorId, unitId, spaceId: space.id }, volume: line.quantity,
+        location: { floorId, unitId, spaceId: space.id }, spaceName: line.spaceName, volume: line.quantity,
         dailyRate: options.productivity === 'minimum' ? minimumDailyRate : averageDailyRate,
         crews: assignment?.crews ?? setting?.crews ?? 1,
         maxCrews: assignment?.maxCrews ?? setting?.maxCrews ?? 1,

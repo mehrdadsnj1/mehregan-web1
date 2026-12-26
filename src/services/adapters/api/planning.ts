@@ -1,4 +1,5 @@
 import { syncCrews } from '../../../engines/boq'
+import { normalizeMatrix, withMatrix } from '../../../engines/boqExpansion'
 import { prepareLayout } from '../../../engines/projectWizard'
 import type { Project } from '../../../types/project'
 import { downloadWorkbook } from '../../../utils/excel'
@@ -25,7 +26,7 @@ function projectInput({
   startISO: _iso,
   ...draft
 }: Project) {
-  return draft
+  return withMatrix(draft)
 }
 
 export const planning = {
@@ -49,24 +50,28 @@ export const planning = {
   async openSetup({ projectId }, create = false) {
     const session = await get<SetupWorkspace>(create ? 'newSetup' : 'openSetup', { projectId })
     const { draft, context } = session
+    normalizeMatrix(draft)
+    if (create) delete draft.selectionHash
     prepareLayout(draft)
     const savedUnits = new Map(draft.floorGroups.flatMap((g) => g.floors).map((f) => [f.id, [...f.units]]))
     syncCrews(draft, context.wbs)
     return { ...session, create, savedUnits }
   },
-  publishProject({ projectId }, input, create, version) {
+  publishProject({ projectId }, input, create, version, idempotencyKey) {
     const operation = create ? 'createProject' : 'publishProject'
-    return send<string>(operation, { projectId }, projectInput(input), version)
+    return send<string>(operation, { projectId }, projectInput(input), version, idempotencyKey)
   },
   async exportBoq(project, _wbs, { projectId }) {
     const path = pathFor('exportBoq', { projectId })
     const blob = await apiClient.post<Blob>(path, toWire(projectInput(project)), { responseType: 'blob' })
     return blob.arrayBuffer()
   },
-  async parseBoq(data, project, _wbs, { projectId }) {
+  async parseBoq(data, project, _wbs, { projectId }, version) {
+    if (!version) throw new Error('نسخه اطلاعات در دسترس نیست. صفحه را دوباره بارگیری کنید.')
     const form = workbook(data)
     form.append('project', JSON.stringify(toWire(projectInput(project))))
-    const changes = await apiClient.upload<unknown>(pathFor('parseBoq', { projectId }), form)
+    const path = pathFor('parseBoq', { projectId }) + '?dryRun=true'
+    const changes = await apiClient.upload<unknown>(path, form, { revision: version })
     return fromWire<Result<'parseBoq'>>(changes)
   },
   openGantt({ projectId }) {

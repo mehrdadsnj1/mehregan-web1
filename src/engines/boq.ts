@@ -1,18 +1,18 @@
 import { Decimal } from 'decimal.js'
 import type { BoqLine, Project, UnitSpace, UnitType } from '../types/project'
 import type { MasterWbsItem, WbsActivity } from '../types/wbs'
-import { fa } from '../utils/persian'
+import { expandBoq, retainOverrides } from './boqExpansion'
 import { spaceType, uid, type SetupProject } from './projectWizard'
 import { isActivity } from './wbsRules'
 
-export const spaceLabel = (space: UnitSpace) => space.name + ' ' + fa(space.number)
+export { spaceLabel } from './boqExpansion'
 export const lineKey = (line: Omit<BoqLine, 'quantity'>) =>
   JSON.stringify([line.unitTypeId, line.spaceId, line.wbsItemId])
 export function applicable(unit: UnitType, space: UnitSpace, item: WbsActivity) {
   return item.spaceTypes.includes(spaceType(unit, space))
 }
 export function selected(unit: UnitType, space: UnitSpace, item: WbsActivity) {
-  return applicable(unit, space, item) && space.wbsItemIds.includes(item.id)
+  return unit.spaces.some((s) => s.id === space.id) && space.wbsItemIds.includes(item.id)
 }
 
 export function unitCounts(project: Project) {
@@ -25,14 +25,10 @@ export function unitCounts(project: Project) {
 }
 
 export function totals(project: Project) {
-  const counts = unitCounts(project)
   const totals = new Map<string, Decimal>()
-  for (const line of project.boq) {
+  for (const line of expandBoq(project)) {
     const current = totals.get(line.wbsItemId) ?? new Decimal(0)
-    totals.set(
-      line.wbsItemId,
-      current.plus(new Decimal(line.quantity.value).times(counts.get(line.unitTypeId) ?? 0)),
-    )
+    totals.set(line.wbsItemId, current.plus(line.quantity.value))
   }
   return totals
 }
@@ -44,6 +40,11 @@ export function mergeBoq(existing: BoqLine[], changes: BoqLine[]) {
     else next.set(lineKey(line), line)
   }
   return [...next.values()]
+}
+
+export function applyBoqChanges<T extends Project>(project: T, changes: BoqLine[]) {
+  const next = { ...project, boq: mergeBoq(project.boq, changes) }
+  return { ...next, boqOverrides: retainOverrides(next) }
 }
 
 export function copyUnit(project: Project, source: UnitType) {
@@ -66,7 +67,11 @@ export function copyUnit(project: Project, source: UnitType) {
 }
 
 export function syncCrews(project: SetupProject, wbs: MasterWbsItem[]) {
-  const used = new Set(project.boq.map((line) => line.wbsItemId))
+  const used = new Set(
+    expandBoq(project)
+      .filter((l) => l.quantity.value > 0)
+      .map((l) => l.wbsItemId),
+  )
   const specialties = new Set(
     wbs
       .filter(isActivity)
@@ -84,11 +89,16 @@ export function syncCrews(project: SetupProject, wbs: MasterWbsItem[]) {
   )
 }
 
-export function validateBoq(project: Project, wbs: MasterWbsItem[]) {
+export function validateBoq(project: Project, wbs: MasterWbsItem[], requireActive = true) {
   const items = new Map(wbs.filter(isActivity).map((item) => [item.id, item]))
-  const counts = unitCounts(project)
   const seen = new Set<string>()
-  let active = false
+  for (const type of project.unitTypes)
+    for (const space of type.spaces)
+      if (
+        new Set(space.wbsItemIds).size !== space.wbsItemIds.length ||
+        space.wbsItemIds.some((id) => !items.has(id))
+      )
+        throw new Error('فعالیت تکراری یا نامعتبر در فضای «' + space.name + '» وجود دارد.')
   for (const line of project.boq) {
     const unit = project.unitTypes.find((t) => t.id === line.unitTypeId)
     const space = unit?.spaces.find((s) => s.id === line.spaceId)
@@ -99,7 +109,8 @@ export function validateBoq(project: Project, wbs: MasterWbsItem[]) {
     seen.add(lineKey(line))
     if (!Number.isFinite(line.quantity.value) || line.quantity.value <= 0)
       throw new Error('مقدار «' + item.name + '» در ' + unit.name + ' معتبر نیست.')
-    if (counts.get(unit.id)) active = true
   }
-  if (!active) throw new Error('برای حداقل یک تیپ موجود در طبقات، مقدار مثبت متره وارد کنید.')
+  const rows = expandBoq(project, true)
+  if (requireActive && !rows.some((l) => l.quantity.value > 0))
+    throw new Error('برای حداقل یک تیپ موجود در طبقات، مقدار مثبت متره وارد کنید.')
 }

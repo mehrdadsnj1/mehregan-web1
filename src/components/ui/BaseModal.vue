@@ -7,8 +7,11 @@ const el = ref<HTMLDialogElement>()
 const id = useId()
 watchEffect(
   () => {
-    if (open.value) el.value?.showModal()
-    else el.value?.close()
+    const dialog = el.value
+    if (!dialog) return
+    if (typeof dialog.showModal !== 'function') dialog.toggleAttribute('open', open.value)
+    else if (open.value) dialog.showModal()
+    else dialog.close()
   },
   { flush: 'post' },
 )

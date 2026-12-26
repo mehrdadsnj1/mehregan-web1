@@ -1,6 +1,7 @@
 import type { BoqLine, Project, UnitType } from '../types/project'
 import type { MasterWbsItem, WbsActivity } from '../types/wbs'
 import { selected, spaceLabel } from '../engines/boq'
+import { conflict, withMatrix } from '../engines/boqExpansion'
 import { isActivity } from '../engines/wbsRules'
 import { cellNumber, readWorkbook, writeWorkbook, type Sheet } from '../utils/excel'
 import { fa } from '../utils/persian'
@@ -29,8 +30,15 @@ function layout(project: Project, wbs: MasterWbsItem[]) {
   })
 }
 
+function matrixMetadata(project: Project) {
+  const { id, selectionHash, matrixRevision } = withMatrix(project)
+  return { projectId: id, selectionHash, matrixRevision }
+}
+
 export function boqTemplate(project: Project, wbs: MasterWbsItem[]): Sheet[] {
-  return layout(project, wbs).map(({ name, headers, activities, unit, key }) => ({
+  const workbookMeta = matrixMetadata(project)
+  return layout(project, wbs).map(({ name, headers, activities, unit, key }, i) => ({
+    ...(i === 0 && { workbookMeta }),
     name,
     headers,
     hideLastColumn: true,
@@ -75,13 +83,20 @@ export async function parseBoq(data: ArrayBuffer, project: Project, wbs: MasterW
   const read = await readWorkbook(
     data,
     sheets.map((s) => s.name),
+    {
+      expected: matrixMetadata(project),
+      mismatch: conflict(
+        'STALE_BOQ_TEMPLATE',
+        'شناسه الگوی متره قدیمی است. فضاها یا فعالیت‌های انتخابی تغییر کرده‌اند. الگوی جدید را دانلود کنید.',
+      ),
+    },
   )
   const changes: BoqChange[] = []
   for (const { name, unit, headers, activities, key } of sheets) {
     const byKey = new Map(activities.map((a) => [key(a), a]))
     const seen = new Set<string>()
     read(name, headers, (cells) => {
-      const item = byKey.get(cells.at(-1)!)
+      const item = byKey.get(cells[cells.length - 1]!)
       if (!item || cells[0] !== item.code || cells[1] !== item.name)
         throw new Error('شناسه یا مشخصات فعالیت با الگوی فعلی پروژه سازگار نیست.')
       if (item.unit !== cells[2]) throw new Error('واحد اندازه‌گیری فعالیت تغییر کرده است.')
@@ -89,6 +104,8 @@ export async function parseBoq(data: ArrayBuffer, project: Project, wbs: MasterW
       seen.add(item.id)
       changes.push(...parseCells(cells, unit, item))
     })
+    if (seen.size !== activities.length)
+      throw new Error('ردیف‌های فعالیت در برگه «' + name + '» کامل نیستند.')
   }
   if (!changes.length) throw new Error('هیچ مقدار متره‌ای در برگه‌های فایل وارد نشده است.')
   return changes

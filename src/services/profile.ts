@@ -1,3 +1,4 @@
+import { openChannel } from '../utils/browser'
 import { transaction } from './mockDb'
 import type { Actor, ProjectMember, ProjectPresence, Role, User } from '../types/rbac'
 import type { Colleague, Preferences, PresenceStatus, ProfileFields } from '../types/profile'
@@ -102,10 +103,10 @@ export function connectActivity(
   title: string,
   receive: (id: string, name: string) => void,
 ) {
-  if (typeof BroadcastChannel === 'undefined') return
-  const channel = new BroadcastChannel('mehregan.activity.' + projectId)
+  const channel = openChannel('mehregan.activity.' + projectId)
+  if (!channel) return
   function announce(name: string) {
-    if (userId) channel.postMessage({ id: userId, name })
+    if (userId) channel?.postMessage({ id: userId, name })
   }
   function leave() {
     announce('')

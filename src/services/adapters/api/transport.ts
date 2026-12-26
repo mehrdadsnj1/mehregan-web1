@@ -1,3 +1,4 @@
+import { uuid } from '../../../utils/crypto'
 import type { QueryClient } from '@tanstack/vue-query'
 import type { DemoData } from '../../seedData'
 import { apiClient } from '../../apiClient'
@@ -65,6 +66,7 @@ export async function send<T = void>(
   params: Params,
   body?: unknown,
   revision?: string | number,
+  idempotencyKey?: string,
 ): Promise<T> {
   if (versioned.has(operation) && (revision == null || revision === ''))
     throw new Error('نسخه اطلاعات در دسترس نیست. صفحه را دوباره بارگیری کنید.')
@@ -72,7 +74,7 @@ export async function send<T = void>(
   const method = routes[operation][0]
   const value = await apiClient[method](pathFor(operation, params), toWire(body), {
     ...(revision !== undefined && { revision }),
-    ...(write && { idempotencyKey: crypto.randomUUID() }),
+    ...(write && { idempotencyKey: idempotencyKey ?? uuid() }),
   })
   if (write && operation !== 'changePassword') {
     // Successful HTTP commands must update this tab even if event delivery is delayed.

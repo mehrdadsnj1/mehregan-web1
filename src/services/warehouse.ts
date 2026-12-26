@@ -1,4 +1,5 @@
-import { byDay, editable, extraTask, isUnplanned, samePlace } from '../engines/dailyReportRules'
+import { uuid } from '../utils/crypto'
+import { activityPlace, byDay, editable, extraTask, isUnplanned, samePlace } from '../engines/dailyReportRules'
 import type { DailyWorkspace } from './dailyReports'
 import type { VarianceDecision } from '../types/warehouse'
 import {
@@ -52,7 +53,8 @@ export function warehouseAlerts(db = inspect()) {
         rule.kind === 'labor'
           ? rule.trade
           : (items.find((i) => i.projectId === rule.projectId && i.id === rule.itemId)?.name ?? rule.itemId)
-      return { ...rule, resource, activity: task.name, unitId: task.location.unitId }
+      const activity = [task.name, task.spaceName?.trim()].filter(Boolean).join(' · ')
+      return { ...rule, resource, activity, unitId: task.location.unitId }
     })
     .sort((a, b) => a.daysUntilStart - b.daysUntilStart)
   const shortages = alerts.flatMap((rule) => {
@@ -139,7 +141,7 @@ export function varianceRows(data: DailyWorkspace, decisions: VarianceDecision[]
     )
     const dates = [...transactions, ...entries].map((t) => t.date).sort((a, b) => byDay(a) - byDay(b))
     if (!dates.length) return []
-    const latest = dates.at(-1)!
+    const latest = dates[dates.length - 1]!
     const done =
       task.progressPercent === 100 || entries.some((e) => e.approved && e.log.status === 'completed')
     const contractorId = task.contractorId || entries[0]?.log.contractorId || 'site'
@@ -147,7 +149,7 @@ export function varianceRows(data: DailyWorkspace, decisions: VarianceDecision[]
       entries[0]?.log.contractorName ||
       data.tasks.find((t) => t.task.id === task.id)?.contractor ||
       'نیروهای کارگاه'
-    const place = data.places.find((p) => samePlace(p, task.location))?.label ?? unitId
+    const place = activityPlace(data.places, task.location, 'spaceName' in task ? task.spaceName : undefined)
     const audit = auditMaterialVariance(
       { task, transactions, reports },
       {
@@ -168,7 +170,7 @@ export function varianceRows(data: DailyWorkspace, decisions: VarianceDecision[]
           d.spaceId === spaceId &&
           d.itemId === row.itemId,
       )
-      const previous = history.at(-1)
+      const previous = history[history.length - 1]
       const resolution =
         row.requiresPmDecision &&
         previous?.contractorId === contractorId &&
@@ -322,7 +324,7 @@ function record(
     itemId: amount.itemId,
     quantity: { ...amount.quantity },
     ...details,
-    id: crypto.randomUUID(),
+    id: uuid(),
     projectId: actor.projectId,
     date: db.today,
     documentNumber: serial(details.type, db.transactions.length + 1),

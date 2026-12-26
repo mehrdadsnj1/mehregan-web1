@@ -1,6 +1,9 @@
+import { uuid } from '../utils/crypto'
+import { cloneData } from '../utils/browser'
 import {
   byDay,
   editable,
+  extraActivities,
   isUnplanned,
   places,
   reportDocuments,
@@ -40,7 +43,7 @@ export function dailyWorkspace(db: Database, actor: Actor) {
     name: project.name,
     today: db.today,
     tasks,
-    places: places(project),
+    places: places(project, db.wbs),
     people: db.users.filter((u) => memberIds.has(u.id)).map((u) => ({ value: u.id, label: u.fullName })),
     orders: db.workOrders.filter(
       (w) =>
@@ -111,7 +114,7 @@ function persist(actor: Actor, input: DailyReport, submit: boolean) {
     const report: DailyReport = {
       ...input,
       ...(previous?.returns && { returns: previous.returns }),
-      id: previous?.id ?? crypto.randomUUID(),
+      id: previous?.id ?? uuid(),
       date,
       dayOfWeek: weekday(date),
       projectName: data.name,
@@ -134,9 +137,13 @@ function persist(actor: Actor, input: DailyReport, submit: boolean) {
           !isUnplanned(log) ||
           db.reports.some((r) => r.id !== report.id && r.taskLogs.some((l) => l.taskId === log.taskId)) ||
           (!old && db.transactions.some((t) => t.type === 'OUT' && t.taskId === log.taskId)) ||
-          (old && (!samePlace(old.location, log.location) || old.title !== log.title))
+          (old && (!samePlace(old.location, log.location) || old.title !== log.title || old.wbsItemId !== log.wbsItemId))
         )
           throw new Error('شناسه یا محل فعالیت مازاد معتبر نیست.')
+        if (!old && log.wbsItemId) {
+          const activity = extraActivities(data, log.location).find((a) => a.id === log.wbsItemId)
+          if (activity) log.title = activity.name
+        }
       }
     }
     for (const log of previous?.taskLogs ?? []) {
@@ -172,8 +179,8 @@ function persist(actor: Actor, input: DailyReport, submit: boolean) {
   })
 }
 export function saveDraft(actor: Actor, report: DailyReport) {
-  return persist(actor, structuredClone(report), false)
+  return persist(actor, cloneData(report), false)
 }
 export function submitReport(actor: Actor, report: DailyReport) {
-  return persist(actor, structuredClone(report), true)
+  return persist(actor, cloneData(report), true)
 }

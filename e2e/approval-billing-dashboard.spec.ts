@@ -88,10 +88,15 @@ async function finalizeAndExport(pm: Page, excelRequests: string[]) {
 }
 
 test('approved report updates live Gantt, deduction, final statement and dashboard', async ({ page }) => {
+  const isApiE2e = process.env.VITE_DATA_SOURCE === 'api'
   const excelRequests: string[] = []
-  page.context().on('request', (request) => {
-    if (request.url().includes('/assets/exceljs')) excelRequests.push(request.url())
-  })
+  const trackExcel = (target: Page) => {
+    target.context().on('request', (request) => {
+      if (request.url().includes(isApiE2e ? '/statements/export.xlsx' : '/assets/exceljs'))
+        excelRequests.push(request.url())
+    })
+  }
+  trackExcel(page)
   await login(page, 'supervisor')
   const dashboard = await operator(page, 'pm')
   const progress = dashboard.locator('section').filter({ hasText: 'پیشرفت فیزیکی کل' }).locator('strong')
@@ -108,6 +113,7 @@ test('approved report updates live Gantt, deduction, final statement and dashboa
   await expect(progress).toHaveText('۲٫۸٪')
 
   const pm = await operator(page, 'pm')
+  trackExcel(pm)
   await resolveVariance(pm)
   const technical = await operator(page, 'technical')
   await recordAsBuilt(technical)

@@ -1,3 +1,4 @@
+import { uuid } from '../utils/crypto'
 import { d2j, j2d, isValidJalaaliDate, toGregorian, toJalaali } from 'jalaali-js'
 import type {
   ExecutionConfig,
@@ -7,15 +8,17 @@ import type {
   Project,
   ProjectTask,
   TaskDependency,
+  TaskLocation,
   UnitSpace,
   UnitType,
 } from '../types/project'
 import { spaceTypes, type MasterWbsItem, type SpaceType } from '../types/wbs'
 import { fa, latinDigits, searchKey } from '../utils/persian'
 import { isActivity } from './wbsRules'
+import { floorUnits, normalizeMatrix, spaceLabel } from './boqExpansion'
 
 export type SetupProject = Project & { code: string; execution: ExecutionConfig }
-export const uid = () => crypto.randomUUID()
+export const uid = () => uuid()
 export function anchor(date: string) {
   const [y, m, d] = latinDigits(date).split('/').map(Number) as [number, number, number]
   if (!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(latinDigits(date)) || !isValidJalaaliDate(y, m, d))
@@ -39,6 +42,19 @@ export function spaceType(unit: UnitType, space: UnitSpace): SpaceType {
   )
 }
 
+// Resolve by both floor and unit. Older projects can reuse unit IDs on other floors.
+export function locationTypes(project: Project) {
+  const types = new Map(project.unitTypes.map((type) => [type.id, type]))
+  const units = new Map<string, string>()
+  for (const group of project.floorGroups)
+    for (const floor of group.floors)
+      for (const unit of floorUnits(floor, group)) units.set(JSON.stringify([floor.id, unit.id]), unit.unitTypeId)
+  return ({ floorId, unitId }: TaskLocation) => {
+    const typeId = units.get(JSON.stringify([floorId, unitId]))
+    return typeId ? types.get(typeId) : undefined
+  }
+}
+
 export function migrateProjects(data: {
   projects: Project[]
   tasks?: ProjectTask[]
@@ -56,8 +72,15 @@ export function migrateProjects(data: {
     }
     for (const unit of project.unitTypes)
       for (const space of unit.spaces) space.type ??= spaceType(unit, space)
-    if (project.execution) continue
+    normalizeMatrix(project)
     const tasks = data.tasks?.filter((t) => t.projectId === project.id) ?? []
+    const typeAt = locationTypes(project)
+    for (const task of tasks) {
+      if (task.spaceName || task.source !== 'wbs') continue
+      const space = typeAt(task.location)?.spaces.find((s) => s.id === task.location.spaceId)
+      if (space) task.spaceName = spaceLabel(space)
+    }
+    if (project.execution) continue
     const ids = new Set(tasks.map((t) => t.id))
     const specialties: ExecutionConfig['specialties'] = []
     for (const item of data.wbs?.filter(isActivity) ?? []) {
@@ -107,7 +130,7 @@ export function addFloor(project: Project, group?: FloorGroup) {
   const number = Math.max(0, ...project.floorGroups.flatMap((g) => g.floors.map((f) => f.number))) + 1
   const floor: Floor = { id: uid(), number, label: 'طبقه ' + fa(number), units: [] }
   if (!group) {
-    const last = project.floorGroups.at(-1)
+    const last = project.floorGroups[project.floorGroups.length - 1]
     group = {
       id: uid(),
       floorMode: last?.floorMode ?? 'parallel',
@@ -135,6 +158,9 @@ export function newProject(wbs: MasterWbsItem[]): SetupProject {
     execution: { crewContinuity: true, maxCrews: 6, specialties: [] },
   }
   addFloor(project)
+  normalizeMatrix(project)
+  // There is no saved selection to compare with until the first publication.
+  delete project.selectionHash
   return project
 }
 
@@ -171,7 +197,7 @@ export function prepareLayout(project: Project) {
     for (const floor of group.floors) {
       floor.label ??= floor.number === 0 ? 'همکف' : 'طبقه ' + fa(floor.number)
       const unitsPerFloor = counts(project, floor)
-      const last = result.at(-1)
+      const last = result[result.length - 1]
       if (last && JSON.stringify(last.unitsPerFloor) === JSON.stringify(unitsPerFloor))
         last.floors.push(floor)
       else result.push({ ...group, id: result.length ? uid() : group.id, unitsPerFloor, floors: [floor] })
@@ -222,7 +248,10 @@ export function validateIdentity(project: Project) {
       !type.spaces.length ||
       !unique(type.spaces.map((s) => s.id)) ||
       !unique(type.spaces.map((s) => searchKey(s.name) + '/' + s.number)) ||
-      type.spaces.some((s) => !s.name.trim() || !Number.isSafeInteger(s.number) || s.number < 1)
+      type.spaces.some((s) =>
+        !s.name.trim() || !Number.isSafeInteger(s.number) || s.number < 1 ||
+        (s.sortOrder !== undefined && (!Number.isSafeInteger(s.sortOrder) || s.sortOrder < 0)),
+      )
     )
       throw new Error('نام و شماره فضاها را در «' + type.name + '» بررسی کنید.')
   }

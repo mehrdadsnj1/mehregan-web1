@@ -1,5 +1,7 @@
 import { isValidJalaaliDate } from 'jalaali-js'
 import { z } from 'zod'
+import { expandBoq } from '../engines/boqExpansion'
+import { setupVersion as currentSetupVersion } from '../types/project'
 import { disciplines, spaceTypes } from '../types/wbs'
 import { allSlices, slices, type Snapshot } from '../types/backup'
 import { roleLabels } from '../types/rbac'
@@ -61,6 +63,7 @@ const task = z.object({
   ...project,
   name: text,
   location,
+  spaceName: text.optional(),
   volume: quantity,
   dailyRate: num,
   crews: num,
@@ -80,6 +83,7 @@ const log = z.object({
   id: text,
   taskId: text,
   source: z.enum(['workOrder', 'extra']),
+  wbsItemId: text.optional(),
   title: text.optional(),
   justification: text.optional(),
   notes: z.string().optional(),
@@ -93,7 +97,7 @@ const log = z.object({
   quantity,
   status: z.enum(['started', 'inProgress', 'completed']),
   materialsConsumed: z.array(material),
-})
+}).refine((entry) => !entry.wbsItemId || (entry.source === 'extra' && entry.taskId.startsWith('extra:')))
 const warehouseDate = jalali.refine((value) =>
   isValidJalaaliDate(...(value.split('/').map(Number) as [number, number, number])),
 )
@@ -307,6 +311,7 @@ const shape = {
                 name: text,
                 type: z.enum(spaceTypes).optional(),
                 number: num,
+                sortOrder: z.int().nonnegative().optional(),
                 wbsItemIds: strings,
               }),
             ),
@@ -330,6 +335,16 @@ const shape = {
           }),
         ),
         boq: z.array(z.object({ unitTypeId: text, spaceId: text, wbsItemId: text, quantity })),
+        selectionHash: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+        matrixRevision: count.optional(),
+        boqOverrides: z
+          .array(
+            location.extend({
+              wbsItemId: text,
+              quantity: quantity.extend({ value: num.nonnegative() }),
+            }),
+          )
+          .optional(),
       }),
     )
     .nonempty(),
@@ -466,14 +481,14 @@ const shape = {
 }
 const envelope = z.strictObject({
   version: z.literal(1),
-  setupVersion: z.int().positive().max(7).optional(),
+  setupVersion: z.int().positive().max(currentSetupVersion).optional(),
   id: text,
   createdBy: text,
   createdAt: z.iso.datetime(),
   domains: z.enum(allSlices).array().nonempty(),
   data: z.strictObject(shape).partial(),
 })
-export function validateSnapshot(input: unknown): asserts input is Snapshot {
+function validateSnapshotStructure(input: unknown): asserts input is Snapshot {
   const result = envelope.safeParse(input)
   if (!result.success) throw new Error('ساختار یا نسخه فایل پشتیبان معتبر نیست.')
   const { domains, data, setupVersion } = result.data
@@ -523,4 +538,11 @@ export function validateSnapshot(input: unknown): asserts input is Snapshot {
     keys.some((k) => !data[k])
   )
     throw new Error('محتوای نسخه پشتیبان با بخش‌های اعلام‌شده مطابقت ندارد.')
+}
+
+export function validateSnapshot(input: unknown): asserts input is Snapshot {
+  validateSnapshotStructure(input)
+  for (const project of input.data.projects ?? []) {
+    if (project.boqOverrides?.length) expandBoq(project, true)
+  }
 }

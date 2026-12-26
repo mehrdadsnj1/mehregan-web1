@@ -1,3 +1,5 @@
+import { uuid } from '../utils/crypto'
+import { hasOwn } from '../utils/browser'
 import type { Actor } from '../types/rbac'
 import type { CommercialDetails, PurchaseDraft, PurchaseRequest } from '../types/warehouse'
 import {
@@ -73,11 +75,11 @@ export function createPurchase(actor: Actor, draft: PurchaseDraft) {
     const item = getItem(db, actor, draft.itemId)
     if (!Number.isFinite(draft.quantity) || draft.quantity <= 0)
       throw new Error('مقدار درخواست باید مثبت باشد.')
-    if (!Object.hasOwn(sourceLabels, draft.source) || !['normal', 'urgent'].includes(draft.priority))
+    if (!hasOwn(sourceLabels, draft.source) || !['normal', 'urgent'].includes(draft.priority))
       throw new Error('منشأ یا اولویت درخواست معتبر نیست.')
     if (draft.taskId || draft.source === 'schedule') getTask(db, actor, draft.taskId)
     const request: PurchaseRequest = {
-      id: crypto.randomUUID(),
+      id: uuid(),
       code: serial('PR', db.purchases.length + 1),
       projectId: actor.projectId,
       requestedBy: actor.userId,

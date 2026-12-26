@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { Trash2 } from 'lucide-vue-next'
 import type { DailyReport, DailyTaskLog } from '../../types/dailyReport'
 import type { DailyWorkspace } from '../../services/dailyReports'
-import { inspectActivity, isUnplanned, samePlace } from '../../engines/dailyReportRules'
+import { activityPlace, inspectActivity, isUnplanned, samePlace } from '../../engines/dailyReportRules'
 import { units } from '../../types/wbs'
 import { fa } from '../../utils/persian'
 import BaseButton from '../ui/BaseButton.vue'
@@ -11,7 +11,7 @@ import BaseSelect from '../ui/BaseSelect.vue'
 import BaseInput from '../ui/BaseInput.vue'
 import BaseNumber from '../ui/BaseNumber.vue'
 import BaseToggle from '../ui/BaseToggle.vue'
-import LocationFields from './LocationFields.vue'
+import ExtraActivityFields from './ExtraActivityFields.vue'
 import MaterialBalance from './MaterialBalance.vue'
 import ReportPhotos from './ReportPhotos.vue'
 
@@ -27,7 +27,7 @@ const emit = defineEmits<{ save: [draft: DailyReport, submit: boolean] }>()
 const busy = ref(false)
 const state = computed(() => inspectActivity(props.data, props.log, props.draft.date))
 const task = computed(() => props.data.tasks.find((r) => r.task.id === props.log.taskId))
-const place = computed(() => props.data.places.find((p) => samePlace(p, props.log.location))?.label)
+const place = computed(() => activityPlace(props.data.places, props.log.location, task.value?.task.spaceName))
 const extra = computed(() => isUnplanned(props.log))
 const exists = computed(() => props.draft.taskLogs.some((l) => l.id === props.log.id))
 const completed = computed({
@@ -49,7 +49,8 @@ const disabled = computed(
     busy.value ||
     props.pending ||
     state.value.over ||
-    !place.value ||
+    !props.data.places.some((p) => samePlace(p, props.log.location)) ||
+    (extra.value && !props.log.title?.trim()) ||
     (completed.value && state.value.check.blocked),
 )
 const required = computed(() => task.value?.task.requiredMaterials.map((m) => m.itemId) ?? [])
@@ -77,10 +78,7 @@ watch(
 </script>
 <template>
   <form class="grid grid-cols-1 gap-4" @submit.prevent="save(false)">
-    <template v-if="extra && !exists">
-      <BaseInput v-model="log.title" label="عنوان فعالیت مازاد" required />
-      <LocationFields v-model="log.location" :places="data.places" />
-    </template>
+    <ExtraActivityFields v-if="extra && !exists" :log="log" :data="data" />
     <div v-else class="grid gap-1">
       <h3 class="font-bold">{{ fa(log.title ?? log.description) }}</h3>
       <span class="text-xs text-muted"
@@ -98,7 +96,7 @@ watch(
       <div class="grid gap-1 text-xs text-muted">
         مقدار کار امروز<BaseNumber v-model="log.quantity.value" label="مقدار کار امروز" blank-zero />
       </div>
-      <BaseSelect v-if="extra" v-model="log.quantity.unit" label="واحد اندازه‌گیری" :options="options" />
+      <BaseSelect v-if="extra && !log.wbsItemId" v-model="log.quantity.unit" label="واحد اندازه‌گیری" :options="options" />
       <span v-else class="pb-2">{{ log.quantity.unit }}</span>
     </div>
     <p v-if="state.limit" class="rounded bg-canvas p-3 text-xs" :class="state.over && 'text-danger'">

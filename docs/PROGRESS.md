@@ -213,3 +213,38 @@ Chromium checks used the installed Google Chrome binary. No external asset reque
 | `VITE_BASE_PATH=/mehregan-web1/ npm run test:e2e` | 17 passed on local Pages preview |
 
 Additional checks validated the component schemas as JSON Schema 2020-12 and confirmed an API build fails when the required base URL is missing. A configured API build excluded seeded records, demo passwords and developer controls even with the optional switcher flag enabled. A Chromium smoke test using intercepted HTTP responses exercised forced password change, dashboard navigation, polling and session restoration after reload. Only the active project ID was persisted in that browser. Live server cookie enforcement, database transactions, object storage and a deployed WebSocket service still require verification against an independently implemented backend.
+
+### LAN and secure-context compatibility — 2026-12-24
+
+- Added `src/utils/crypto.ts`, `src/utils/clipboard.ts`, `src/utils/browser.ts` and `src/services/mediaUrl.ts`. Updated UUID callers, modal copy, image rendering, API cancellation, WebSocket defaults and both Vite proxies.
+- Added `tests/browser.test.ts` and extended `tests/realtime.test.ts`. All 259 tests passed. Mock and API production builds passed.
+- Chrome verified mock login on LAN HTTP and API login, refresh, WebSocket readiness, seeded signatures and avatar upload on localhost, LAN HTTP and local HTTPS with production server settings.
+
+## Phase 6 — Space-driven planning
+
+### Step 6.1 — Floor-type WBS matrix, Excel and unit overrides — 2026-12-26
+
+- [x] **Model and migration.** Updated `src/types/{project,dailyReport}.ts`, `src/engines/projectWizard.ts` and `src/services/{mockDb,backup,backupSchema,projects,wbs,schedule}.ts`. Setup version 8 preserves legacy type, unit, space and task IDs, including mixed floors and the original 60 demo tasks. The snapshot envelope remains version 1. The existing `unitTypes` collection stores floor-type templates. Special floors use the same structure.
+- [x] **Wizard.** Extended `src/components/projectWizard/{UnitTypesEditor,BoqStep,BoqExcelModal}.vue` and `src/composables/{useProjectWizard,useProjectBoq,useBoqExcel,useProjectSchedule}.ts`. Added `src/components/projectWizard/BoqExecutionPreview.vue`. Each space supports ordered custom names and independent WBS choices. Users can copy a type, duplicate a space or copy just the activity choices. The preview filters expanded rows, handles unit or same-type floor edits and resets, and keeps changes isolated until applied to the draft. Publication persists the draft and schedule together. The layout follows Stitch screen 5.
+- [x] **Quantities and workbooks.** Added `src/engines/boqExpansion.ts` and extracted the existing synchronous digest into `src/utils/sha256.ts`. Updated `src/engines/{boq,scheduler}.ts`, `src/services/boqExcel.ts` and `src/utils/excel.ts`. The hidden `_meta` sheet binds each workbook to the project, selection hash and matrix revision. Blank preserves a template value, zero clears it and a positive reimport retains explicit overrides. A zero override suppresses only that task. Totals, durations and materials use the same effective quantities. Issued activities, reports, movements and manual links protect their references.
+- [x] **Operational views.** Added `src/engines/taskLocations.ts` and `src/components/siteSupervisor/ExtraActivityFields.vue`. Gantt, warehouse, daily work, reviews and statements show available space names with legacy fallback. Floor, unit and space filter unplanned and early-start activities. A WBS-based extra retains its selected activity and its own task ID. Free-text entries remain supported.
+- [x] **Contract.** Updated `docs/openapi.yaml`, `docs/BACKEND_CONTRACT.md`, `src/services/adapters/{contract,mock/index,api/planning,api/transport}.ts` and contract tests. The six setup and BOQ operations retain their paths. Preview requires `dryRun=true` and `If-Match`. Publication uses `If-Match` and `Idempotency-Key`. The mock database retains the last 64 keyed setup results outside backups. The guide defines the workbook format, decimal quantities and 409 cases.
+- [x] **Component size.** Extracted `src/components/login/PasswordResetModal.vue` from `src/views/LoginView.vue` and verified recovery in the local demo. All Vue single-file components are below 250 lines.
+- [x] **Regression coverage.** Added `tests/{boqExpansion,boqPersistence,spaceWorkflows}.test.ts` and `e2e/project-boq.spec.ts`. Extended `tests/{apiAdapters,apiWire,openapi}.test.ts` and updated existing migration expectations.
+
+### Step 6.1 verification
+
+The demo suites used `VITE_DATA_SOURCE=mock` explicitly because local development selects the API. Vitest ran with four workers after an initial parallel run timed out on the route test. That test passed in isolation and in the full rerun with the original timeout.
+
+| Gate | Result |
+| --- | --- |
+| `npx vue-tsc --noEmit` | Passed with zero errors |
+| `npx vitest run` | 288 passed in 28 files, including all 259 pre-step tests |
+| `npm run test:contract` | 27 passed. All 87 operations matched, all 1,177 internal references resolved, and 160 schemas passed a separate JSON Schema 2020-12 check |
+| `npm run build` | Passed in mock mode. A separate configured API production build passed and the output scan found no demo records, passwords or developer controls |
+| `npm run test:e2e` | 19 passed at the root, including the original 17 scenarios |
+| `VITE_BASE_PATH=/mehregan-web1/ npm run test:e2e` | 19 passed on local Pages preview |
+
+Chromium exercised the wizard at 1440×900 and 390×844, including protected selections, both copy actions, real workbook download and upload, stale-template rejection, cancel, floor edits, reset, publication and reload. Four units at 12.5 with one override of 20 totaled 57.5. A mobile daily-report check verified dependent selection resets and persistence of an unplanned activity's WBS ID. All 60 demo task IDs matched the original floor, unit, space and activity combinations.
+
+An API-mode Chromium check with intercepted HTTP responses verified a Persian 409, a successful dry run, the version and replay headers, decimal override serialization and storage isolation. Only the active project ID was stored in the browser. The backend implementation and live-server verification remain outside this frontend and contract step.

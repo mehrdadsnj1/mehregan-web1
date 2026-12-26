@@ -3,6 +3,9 @@ import type { GanttPlan } from './gantt'
 import type { JalaliDate, Project, ProjectTask, TaskDependency } from '../types/project'
 import type { MasterWbsItem } from '../types/wbs'
 import { fa, searchKey } from '../utils/persian'
+import { floorLabel, locationLookup, projectFloors } from './taskLocations'
+
+export { floorLabel, projectFloors } from './taskLocations'
 
 export const rowHeight = 44
 export const zooms = [
@@ -36,34 +39,21 @@ interface Group {
   timing: Pick<Timing, 'es' | 'ef' | 'durationDays' | 'isCritical'>
 }
 export type GanttRow = Activity | Group
-export const projectFloors = (project: Project) => project.floorGroups.flatMap((g) => g.floors)
-export const floorLabel = (f: ReturnType<typeof projectFloors>[number]) => fa(f.label || 'طبقه ' + f.number)
 
 export function activityList(project: Project, plan: GanttPlan, wbs: MasterWbsItem[], changes: Set<string>) {
   const library = new Map(wbs.map((w) => [w.id, w]))
-  const units = new Map(
-    projectFloors(project).flatMap((f) =>
-      f.units.map((u) => [JSON.stringify([f.id, u.id]), { f, u }] as const),
-    ),
-  )
-  const types = new Map(project.unitTypes.map((t) => [t.id, t]))
+  const locate = locationLookup(project)
   return plan.tasks.map((task, i): Activity => {
-    const { floorId, unitId, spaceId } = task.location
-    const unit = units.get(JSON.stringify([floorId, unitId]))
-    const space = unit && types.get(unit.u.unitTypeId)?.spaces.find((s) => s.id === spaceId)
+    const place = locate(task.location, task.spaceName)
     const w = task.wbsItemId ? library.get(task.wbsItemId) : undefined
     const parent = w?.parentId ? library.get(w.parentId) : undefined
-    const spaceName = space ? fa(space.name + ' ' + space.number) : ''
-    const label = [unit && floorLabel(unit.f), unit?.u.label, spaceName, task.name]
-      .filter(Boolean)
-      .join(' · ')
     return {
       id: task.id,
       task,
       timing: plan.schedule[i]!,
-      space: spaceName,
+      space: place.space,
       code: fa(w?.code ?? ''),
-      label: fa(label),
+      label: place.label + ' · ' + fa(task.name),
       specialty: w?.kind === 'activity' ? w.specialty : 'دستی',
       discipline: parent?.kind === 'group' ? parent.discipline : '',
       changed: changes.has(task.id),

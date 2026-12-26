@@ -1,3 +1,5 @@
+import { uuid } from '../utils/crypto'
+import { hasOwn } from '../utils/browser'
 import { applyProgress, canReview, requirePersian } from '../engines/approvalRules'
 import { validateDailyReport } from '../engines/dailyReportRules'
 import { decisionLabels, type VarianceDecision } from '../types/warehouse'
@@ -107,12 +109,12 @@ export function resolveVariance(actor: Actor, input: ResolutionInput) {
     if (!row?.requiresPmDecision || row.version !== version)
       throw new Error('مغایرت تغییر کرده یا قبلاً تعیین تکلیف شده است.')
     if (
-      !Object.hasOwn(decisionLabels, decision) ||
+      !hasOwn(decisionLabels, decision) ||
       (decision === 'deductFromStatement' && row.contractorId === 'site')
     )
       throw new Error('تصمیم برای این فعالیت معتبر نیست.')
     const record: VarianceDecision = {
-      id: crypto.randomUUID(),
+      id: uuid(),
       projectId: actor.projectId,
       floorId: row.floorId,
       unitId: row.unitId,

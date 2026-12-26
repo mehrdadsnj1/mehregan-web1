@@ -20,12 +20,21 @@ const executablePath = [
     .map((dir) => bundled.replace(/chromium-\d+/, dir)),
 ].find((path) => existsSync(path))
 
+const isApiE2e = process.env.VITE_DATA_SOURCE === 'api'
+
 function preview(port: number, demo: boolean) {
   const outDir = demo ? 'dist-demo' : 'dist'
   // Vite normally allows only one preview per project. Each mode has a distinct directory and port.
   return {
     command: `vite build --outDir ${outDir} && vite preview --outDir ${outDir} --host 127.0.0.1 --port ${port} --strictPort --bypass-lock`,
-    env: { VITE_ENABLE_DEMO_SWITCHER: String(demo) },
+    env: demo
+      ? {
+          VITE_ENABLE_DEMO_SWITCHER: 'true',
+          VITE_DATA_SOURCE: 'mock',
+          VITE_API_BASE_URL: '',
+          VITE_WS_URL: '',
+        }
+      : { VITE_ENABLE_DEMO_SWITCHER: 'false' },
     url: `http://127.0.0.1:${port}${base}`,
     timeout: 120_000,
   }
@@ -37,7 +46,7 @@ if (!executablePath) production.command = 'playwright install chromium && ' + pr
 export default defineConfig({
   testDir: './e2e',
   webServer: [production, demo],
-  workers: 3,
+  workers: isApiE2e ? 1 : 3,
   timeout: 60_000,
   use: {
     baseURL: production.url,

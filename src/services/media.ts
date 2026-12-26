@@ -1,3 +1,5 @@
+import { validUploadUrl } from './mediaUrl'
+import { uuid } from '../utils/crypto'
 import { routes } from './adapters/api/routes'
 import { apiClient } from './apiClient'
 import { isApi } from './config'
@@ -12,12 +14,9 @@ async function uploadImage(blob: Blob, kind: MediaKind) {
   form.append('file', blob, 'image.' + blob.type.slice(6))
   form.append('kind', kind)
   const result = await apiClient.upload<{ url: string }>(routes.uploadMedia[1], form, {
-    idempotencyKey: crypto.randomUUID(),
+    idempotencyKey: uuid(),
   })
-  if (typeof result?.url === 'string' && URL.canParse(result.url)) {
-    const url = new URL(result.url)
-    if (url.protocol === 'https:' && !url.username && !url.password) return result.url
-  }
+  if (validUploadUrl(result?.url)) return result.url
   throw new Error('نشانی تصویر دریافتی معتبر نیست.')
 }
 
@@ -33,10 +32,26 @@ async function encode(canvas: HTMLCanvasElement, quality: number) {
   if (encodedLength <= maxDataUrlLength) return blob
 }
 
+async function decode(file: File) {
+  if (typeof createImageBitmap === 'function') return createImageBitmap(file)
+  const src = URL.createObjectURL(file)
+  try {
+    const image = new Image()
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve()
+      image.onerror = reject
+      image.src = src
+    })
+    return image
+  } finally {
+    URL.revokeObjectURL(src)
+  }
+}
+
 export async function compress(file: File, kind: MediaKind) {
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024)
     throw new Error('یک تصویر PNG، JPEG یا WebP تا ۱۰ مگابایت انتخاب کنید.')
-  const image = await createImageBitmap(file).catch(() => {
+  const image = await decode(file).catch(() => {
     throw new Error('خواندن تصویر ممکن نیست.')
   })
   try {
@@ -57,6 +72,6 @@ export async function compress(file: File, kind: MediaKind) {
     }
     throw new Error('تصویر پس از فشرده‌سازی هنوز بزرگ است.')
   } finally {
-    image.close()
+    if ('close' in image) image.close()
   }
 }

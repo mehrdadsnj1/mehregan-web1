@@ -1,3 +1,5 @@
+import { uuid } from '../utils/crypto'
+import { cloneData, hasOwn } from '../utils/browser'
 import { migrateReportLinks } from './reportMigration'
 import { migrateWarehouse } from '../engines/procurementRules'
 import { migrateWbs } from '../engines/wbsRules'
@@ -12,12 +14,12 @@ import { validateSnapshot } from './backupSchema'
 import { migrateReviewGrants, migrateStatementGrants, migrateUsers } from './seedAccess'
 
 function pick(source: Partial<DemoData>, domains: Slice[]) {
-  if (!domains.length || domains.some((id) => !Object.hasOwn(slices, id)))
+  if (!domains.length || domains.some((id) => !hasOwn(slices, id)))
     throw new Error('حداقل یک بخش معتبر انتخاب کنید.')
   const data: Partial<DemoData> = {}
   for (const id of new Set(domains))
     for (const key of slices[id].keys) {
-      if (!Object.hasOwn(source, key)) throw new Error('بخش انتخابی در این نسخه موجود نیست.')
+      if (!hasOwn(source, key)) throw new Error('بخش انتخابی در این نسخه موجود نیست.')
       Object.assign(data, { [key]: source[key] })
     }
   return data
@@ -28,11 +30,11 @@ export async function createSnapshot(actor: Actor, domains: Slice[]) {
     const snapshot: Snapshot = {
       version: 1,
       setupVersion: db.setupVersion,
-      id: crypto.randomUUID(),
+      id: uuid(),
       createdAt: new Date().toISOString(),
       createdBy: actor.userId,
       domains: [...new Set(domains)],
-      data: structuredClone(pick(db, domains)),
+      data: cloneData(pick(db, domains)),
     }
     validateSnapshot(snapshot)
     db.snapshots.unshift(snapshot)
@@ -84,7 +86,10 @@ export async function restoreSnapshot(actor: Actor, snapshot: Snapshot, domains:
       })
     }
     if (domains.includes('wbs')) migrateWbs(db.wbs)
-    if (domains.includes('projects')) migrateProjects(db)
+    if (domains.includes('projects')) {
+      migrateProjects(db)
+      delete db.setupReplays
+    }
     if (domains.includes('users')) {
       if (legacy) migrateReviewGrants(db.roles)
       if (legacyStatements) migrateStatementGrants(db.roles)

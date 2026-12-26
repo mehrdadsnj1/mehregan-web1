@@ -6,8 +6,15 @@ import { parseConfig } from './src/services/environment.ts'
 import { base } from './basePath.ts'
 
 export default defineConfig(({ command, mode }) => {
-  parseConfig(loadEnv(mode, process.cwd(), 'VITE_'))
+  const env = loadEnv(mode, process.cwd(), 'VITE_')
+  parseConfig(env)
+  const proxyTarget = env.VITE_API_PROXY_TARGET
+  const apiProxy = {
+    '/api': { target: proxyTarget || 'http://127.0.0.1:3000', ws: true },
+    '/health': proxyTarget || 'http://127.0.0.1:3000',
+  }
   return {
+    preview: { proxy: apiProxy },
     resolve: {
       alias:
         command === 'build'
@@ -19,6 +26,9 @@ export default defineConfig(({ command, mode }) => {
           : [],
     },
     base,
+    server: {
+      proxy: apiProxy,
+    },
     plugins: [
       vue(),
       tailwindcss(),
