@@ -255,3 +255,11 @@ An API-mode Chromium check with intercepted HTTP responses verified a Persian 40
 - Added `tests/mediaSrc.test.ts` and `e2e/private-media.spec.ts`. The latter verifies a seeded signature, an uploaded avatar and anonymous denial against the live test API.
 - Added `Dockerfile` and `.dockerignore` for static API-mode builds. The parent workspace contains the production Compose file, host Nginx configuration and deployment notes under `deploy/`.
 - Local verification passed with 304 frontend unit tests, 174 backend tests and 22 browser scenarios in API mode (21 existing scenarios plus the private-media test run separately). Mock browser run passed 19 scenarios and skipped 3 API-only cases. Both Docker builds succeeded. The VPS was untouched.
+
+### Brand logo update (2026-12-29)
+
+- Replaced `public/brand/fallback.svg` with the official Mehregan Pars assets: `public/brand/logo.png` (full logo with Persian wordmark for `src/views/LoginView.vue`) and `public/brand/mark.png` (cropped square emblem for `src/layouts/components/AppSidebar.vue` and `index.html` favicon). Updated `README.md`.
+
+### Smart BOQ sticky header row (2026-12-29)
+
+- Froze the first (header) row during vertical scrolling across all tabular views and the Excel diff preview in `src/components/projectWizard/CatalogBoqStep.vue`, as well as the desktop matrix table in `src/components/projectWizard/BoqStep.vue`.

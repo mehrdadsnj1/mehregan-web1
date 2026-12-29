@@ -14,7 +14,7 @@ const ui = useUi(),
   project = useProject(),
   router = useRouter()
 const { self } = useProjectPresence()
-const logoSrc = `${import.meta.env.BASE_URL}brand/fallback.svg`
+const logoSrc = `${import.meta.env.BASE_URL}brand/mark.png`
 const small = computed(() => ui.collapsed && !ui.mobileOpen)
 const groups = computed(() => {
   const visible = pages.filter((p) => p.group && auth.can(p.permission))
@@ -51,7 +51,7 @@ async function signOut() {
   >
     <div class="flex h-[68px] shrink-0 items-center justify-between border-b px-4">
       <div v-if="!small" class="flex items-center gap-3">
-        <img :src="logoSrc" width="36" alt="مهرگان" />
+        <img :src="logoSrc" width="36" height="36" alt="مهرگان" class="h-9 w-9 shrink-0 object-contain" />
         <div>
           <strong class="text-xl text-primary">مهرگان</strong>
           <p class="text-[11px] text-muted">سامانه مدیریت پروژه</p>

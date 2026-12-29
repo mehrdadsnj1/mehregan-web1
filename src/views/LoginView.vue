@@ -14,6 +14,7 @@ const DevQuickLogin = import.meta.env.VITE_DATA_SOURCE !== 'api' && import.meta.
 const auth = useAuth()
 const route = useRoute()
 const router = useRouter()
+const logoSrc = `${import.meta.env.BASE_URL}brand/logo.png`
 
 const identity = ref('')
 const password = ref('')
@@ -76,27 +77,9 @@ async function handleDevQuickLogin(payload: { username: string; password: string
       class="relative z-10 flex w-full max-w-[420px] flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-[0_12px_36px_rgba(30,45,32,0.08)] sm:p-8"
     >
       <!-- Brand -->
-      <div class="flex items-center gap-3">
-        <div
-          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-surface"
-          aria-hidden="true"
-        >
-          <svg width="26" height="30" viewBox="0 0 36 42" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path
-              d="M18 3C11.5 7.2 8 13.8 8 22V36H28V22C28 13.8 24.5 7.2 18 3Z"
-              stroke="#B89658"
-              stroke-width="2"
-              fill="none"
-            />
-            <path d="M18 6L13 21L18 34L23 21L18 6Z" fill="#48684D" />
-            <path d="M12 16L6 27L11 35L15 26L12 16Z" fill="#48684D" />
-            <path d="M24 16L30 27L25 35L21 26L24 16Z" fill="#48684D" />
-          </svg>
-        </div>
-        <div class="flex flex-col">
-          <span class="text-xl font-bold leading-tight text-ink">مهرگان</span>
-          <span class="font-mono text-xs uppercase tracking-wider text-muted">MEHREGAN</span>
-        </div>
+      <div class="flex flex-col items-center gap-1.5">
+        <img :src="logoSrc" alt="مهرگان پارس" class="h-24 w-auto object-contain" />
+        <span class="font-mono text-[11px] uppercase tracking-[0.22em] text-muted">MEHREGAN PARS</span>
       </div>
 
       <ForcePasswordChangeCard

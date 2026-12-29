@@ -105,4 +105,4 @@ VITE_BASE_PATH=/mehregan-web1/ npm run build
 VITE_BASE_PATH=/mehregan-web1/ npm run preview
 ```
 
-Vazirmatn, icons and brand assets are bundled locally. Replace `public/brand/fallback.svg` and rebuild to change the sidebar logo and favicon. ExcelJS loads on demand for in-memory XLSX import and export. The production bundle omits its CSV, filesystem and password-protection adapters.
+Vazirmatn, icons and brand assets are bundled locally. Replace `public/brand/logo.png` (login full logo) and `public/brand/mark.png` (sidebar emblem and favicon) and rebuild to change brand imagery. ExcelJS loads on demand for in-memory XLSX import and export. The production bundle omits its CSV, filesystem and password-protection adapters.
