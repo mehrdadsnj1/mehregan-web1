@@ -40,6 +40,33 @@ export async function writeWorkbook(sheets: Sheet[]): Promise<ArrayBuffer> {
   return book.xlsx.writeBuffer()
 }
 
+function cellText(value: unknown): string {
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'string' || typeof value === 'number') return String(value).trim()
+  if (value instanceof Date)
+    throw new Error('مقدار به صورت تاریخ ثبت شده است؛ عدد را با نقطه اعشار (مثلاً 12.5) وارد کنید.')
+  if (
+    typeof value === 'object' &&
+    'richText' in value &&
+    Array.isArray((value as { richText: unknown }).richText)
+  ) {
+    return (value as { richText: { text?: unknown }[] }).richText
+      .map((part) => (typeof part?.text === 'string' ? part.text : ''))
+      .join('')
+      .trim()
+  }
+  throw new Error('فقط متن و عدد مجاز است.')
+}
+
+function hasExtraCells(row: { eachCell: (cb: (cell: { value: unknown }, col: number) => void) => void }, maxCol: number) {
+  let extra = false
+  row.eachCell((cell, col) => {
+    if (col > maxCol && cell.value !== null && cell.value !== undefined && String(cell.value).trim() !== '')
+      extra = true
+  })
+  return extra
+}
+
 export async function readWorkbook(
   data: ArrayBuffer,
   expectedSheets?: string[],
@@ -58,9 +85,13 @@ export async function readWorkbook(
     if (
       !meta ||
       meta.rowCount !== 2 ||
-      meta.columnCount !== fields.length ||
+      meta.columnCount < fields.length ||
+      hasExtraCells(meta.getRow(1), fields.length) ||
+      hasExtraCells(meta.getRow(2), fields.length) ||
       fields.some(
-        ([key, value], i) => meta.getCell(1, i + 1).value !== key || meta.getCell(2, i + 1).value !== value,
+        ([key, value], i) =>
+          cellText(meta.getCell(1, i + 1).value) !== key ||
+          cellText(meta.getCell(2, i + 1).value) !== String(value),
       )
     )
       throw metadata.mismatch
@@ -76,18 +107,13 @@ export async function readWorkbook(
     if (!sheet || sheet.rowCount > 20001 || !sheet.rowCount)
       throw new Error('برگه «' + name + '» یافت نشد یا تعداد ردیف‌ها معتبر نیست.')
     const head = sheet.getRow(1)
-    if (head.cellCount !== headers.length || headers.some((h, i) => head.getCell(i + 1).value !== h))
+    if (hasExtraCells(head, headers.length) || headers.some((h, i) => cellText(head.getCell(i + 1).value) !== h))
       throw new Error('ستون‌های برگه «' + name + '» با الگو سازگار نیست.')
     sheet.eachRow((row, index) => {
       if (index === 1) return
       try {
-        if (row.cellCount > headers.length) throw new Error('ستون اضافی وجود دارد.')
-        const cells = headers.map((_, i) => {
-          const value = row.getCell(i + 1).value ?? ''
-          if (typeof value !== 'string' && typeof value !== 'number')
-            throw new Error('فقط متن و عدد مجاز است.')
-          return String(value).trim()
-        })
+        if (hasExtraCells(row, headers.length)) throw new Error('ستون اضافی وجود دارد.')
+        const cells = headers.map((_, i) => cellText(row.getCell(i + 1).value))
         if (cells.some(Boolean)) accept(cells, index)
       } catch (error) {
         throw new Error('برگه «' + name + '»، ردیف ' + fa(index) + ' — ' + (error as Error).message)

@@ -248,3 +248,10 @@ The demo suites used `VITE_DATA_SOURCE=mock` explicitly because local developmen
 Chromium exercised the wizard at 1440×900 and 390×844, including protected selections, both copy actions, real workbook download and upload, stale-template rejection, cancel, floor edits, reset, publication and reload. Four units at 12.5 with one override of 20 totaled 57.5. A mobile daily-report check verified dependent selection resets and persistence of an unplanned activity's WBS ID. All 60 demo task IDs matched the original floor, unit, space and activity combinations.
 
 An API-mode Chromium check with intercepted HTTP responses verified a Persian 409, a successful dry run, the version and replay headers, decimal override serialization and storage isolation. Only the active project ID was stored in the browser. The backend implementation and live-server verification remain outside this frontend and contract step.
+
+## Production phase 1 — private media and container builds (2026-12-29)
+
+- Added `src/components/ui/MediaImage.vue` and `src/composables/useMediaSrc.ts`. Private media downloads use the existing authenticated API client. The component aborts stale requests and revokes temporary Blob URLs. Updated avatars, profile signatures, report photos, report summaries and approval previews.
+- Added `tests/mediaSrc.test.ts` and `e2e/private-media.spec.ts`. The latter verifies a seeded signature, an uploaded avatar and anonymous denial against the live test API.
+- Added `Dockerfile` and `.dockerignore` for static API-mode builds. The parent workspace contains the production Compose file, host Nginx configuration and deployment notes under `deploy/`.
+- Local verification passed with 304 frontend unit tests, 174 backend tests and 22 browser scenarios in API mode (21 existing scenarios plus the private-media test run separately). Mock browser run passed 19 scenarios and skipped 3 API-only cases. Both Docker builds succeeded. The VPS was untouched.

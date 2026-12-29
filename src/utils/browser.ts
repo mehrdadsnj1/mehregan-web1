@@ -1,6 +1,12 @@
 // Snapshots and service results use the same JSON data model as mock storage.
 export function cloneData<T>(value: T): T {
-  if (typeof structuredClone === 'function') return structuredClone(value)
+  if (typeof structuredClone === 'function') {
+    try {
+      return structuredClone(value)
+    } catch {
+      // Vue reactive proxies contain nested Proxies that structuredClone cannot clone.
+    }
+  }
   return value == null ? value : JSON.parse(JSON.stringify(value))
 }
 

@@ -2,19 +2,20 @@
 import { Check } from 'lucide-vue-next'
 import { fa } from '../../utils/persian'
 import BaseButton from '../ui/BaseButton.vue'
-const steps = [
+const legacySteps = [
   'مشخصات پروژه، طبقات و تیپ واحدها',
   'متره و برآورد هوشمند',
   'الگوی اجرا و تداوم اکیپ‌ها',
   'پیش‌نمایش و ثبت پروژه',
 ]
-defineProps<{ step: number; busy: boolean }>()
+defineProps<{ step: number; busy: boolean; steps?: string[] }>()
 defineEmits<{ go: [step: number] }>()
 </script>
 <template>
-  <nav aria-label="مراحل تعریف پروژه" class="grid grid-cols-4 gap-1 rounded-lg border bg-card p-2 md:gap-2">
+  <nav aria-label="مراحل تعریف پروژه" class="grid gap-1 rounded-lg border bg-card p-2 md:gap-2" :class="steps ? 'grid-cols-5' : 'grid-cols-4'">
     <BaseButton
-      v-for="(label, i) in steps"
+      v-for="(label, i) in steps ?? legacySteps"
+      :data-testid="steps ? 'catalog-step-'+(i+1) : undefined"
       :key="label"
       :aria-label="label"
       :aria-current="step === i + 1 ? 'step' : undefined"
@@ -32,8 +33,8 @@ defineEmits<{ go: [step: number] }>()
       </span>
       <span class="hidden md:inline">{{ label }}</span>
     </BaseButton>
-    <span class="col-span-4 py-1 text-center text-xs font-bold text-primary md:hidden">{{
-      steps[step - 1]
+    <span class="col-span-full py-1 text-center text-xs font-bold text-primary md:hidden">{{
+      (steps ?? legacySteps)[step - 1]
     }}</span>
   </nav>
 </template>

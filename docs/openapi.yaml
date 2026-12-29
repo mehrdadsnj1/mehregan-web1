@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Mehregan Web API
-  version: 1.1.0
+  version: 1.2.0
   description: Frontend integration contract. Resolve paths against VITE_API_BASE_URL. See BACKEND_CONTRACT.md
     for required authorization, transaction and event semantics.
 servers:
@@ -3061,6 +3061,531 @@ paths:
           $ref: "#/components/responses/Failure"
         5XX:
           $ref: "#/components/responses/Failure"
+  /catalog/releases:
+    get:
+      operationId: catalogReleases
+      tags:
+        - Catalog
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CatalogRelease"
+        "400":
+          $ref: "#/components/responses/Failure"
+        "401":
+          $ref: "#/components/responses/Failure"
+        "403":
+          $ref: "#/components/responses/Failure"
+        "404":
+          $ref: "#/components/responses/Failure"
+        "409":
+          $ref: "#/components/responses/Failure"
+        "422":
+          $ref: "#/components/responses/Failure"
+        "429":
+          $ref: "#/components/responses/Failure"
+        5XX:
+          $ref: "#/components/responses/Failure"
+  /catalog/releases/{version}/tree:
+    get:
+      operationId: catalogTree
+      tags:
+        - Catalog
+      parameters:
+        - in: path
+          name: version
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - in: query
+          name: branch
+          required: false
+          schema:
+            type: string
+            pattern: ^[0-9]{2}(\.[0-9]{2}){0,3}$
+        - in: query
+          name: q
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+        - in: query
+          name: schedulableOnly
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CatalogTreeNode"
+        "400":
+          $ref: "#/components/responses/Failure"
+        "401":
+          $ref: "#/components/responses/Failure"
+        "403":
+          $ref: "#/components/responses/Failure"
+        "404":
+          $ref: "#/components/responses/Failure"
+        "409":
+          $ref: "#/components/responses/Failure"
+        "422":
+          $ref: "#/components/responses/Failure"
+        "429":
+          $ref: "#/components/responses/Failure"
+        5XX:
+          $ref: "#/components/responses/Failure"
+  /catalog/releases/{version}/nodes/{code}:
+    get:
+      operationId: catalogNode
+      tags:
+        - Catalog
+      parameters:
+        - in: path
+          name: version
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - in: path
+          name: code
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogDetail"
+        "400":
+          $ref: "#/components/responses/Failure"
+        "401":
+          $ref: "#/components/responses/Failure"
+        "403":
+          $ref: "#/components/responses/Failure"
+        "404":
+          $ref: "#/components/responses/Failure"
+        "409":
+          $ref: "#/components/responses/Failure"
+        "422":
+          $ref: "#/components/responses/Failure"
+        "429":
+          $ref: "#/components/responses/Failure"
+        5XX:
+          $ref: "#/components/responses/Failure"
+  /catalog/releases/{version}/gates:
+    get:
+      operationId: catalogGates
+      tags:
+        - Catalog
+      parameters:
+        - in: path
+          name: version
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CatalogGate"
+        "400":
+          $ref: "#/components/responses/Failure"
+        "401":
+          $ref: "#/components/responses/Failure"
+        "403":
+          $ref: "#/components/responses/Failure"
+        "404":
+          $ref: "#/components/responses/Failure"
+        "409":
+          $ref: "#/components/responses/Failure"
+        "422":
+          $ref: "#/components/responses/Failure"
+        "429":
+          $ref: "#/components/responses/Failure"
+        5XX:
+          $ref: "#/components/responses/Failure"
+  /catalog/releases/{version}/lbs-levels:
+    get:
+      operationId: catalogLevels
+      tags:
+        - Catalog
+      parameters:
+        - in: path
+          name: version
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LbsLevel"
+        "400":
+          $ref: "#/components/responses/Failure"
+        "401":
+          $ref: "#/components/responses/Failure"
+        "403":
+          $ref: "#/components/responses/Failure"
+        "404":
+          $ref: "#/components/responses/Failure"
+        "409":
+          $ref: "#/components/responses/Failure"
+        "422":
+          $ref: "#/components/responses/Failure"
+        "429":
+          $ref: "#/components/responses/Failure"
+        5XX:
+          $ref: "#/components/responses/Failure"
+  /projects/catalog-project:
+    post:
+      operationId: createCatalogProject
+      tags:
+        - Catalog
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCatalogProject"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogProject"
+          headers:
+            ETag:
+              description: Quoted setup revision
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/Failure"
+        "401":
+          $ref: "#/components/responses/Failure"
+        "403":
+          $ref: "#/components/responses/Failure"
+        "404":
+          $ref: "#/components/responses/Failure"
+        "409":
+          $ref: "#/components/responses/Failure"
+        "422":
+          $ref: "#/components/responses/Failure"
+        "429":
+          $ref: "#/components/responses/Failure"
+        5XX:
+          $ref: "#/components/responses/Failure"
+  /projects/{projectId}/catalog-setup:
+    get:
+      operationId: catalogSetup
+      tags:
+        - Catalog
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogWorkspace"
+          headers:
+            ETag:
+              description: Quoted setup revision
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/Failure"
+        "401":
+          $ref: "#/components/responses/Failure"
+        "403":
+          $ref: "#/components/responses/Failure"
+        "404":
+          $ref: "#/components/responses/Failure"
+        "409":
+          $ref: "#/components/responses/Failure"
+        "422":
+          $ref: "#/components/responses/Failure"
+        "429":
+          $ref: "#/components/responses/Failure"
+        5XX:
+          $ref: "#/components/responses/Failure"
+    put:
+      operationId: saveCatalogSetup
+      tags:
+        - Catalog
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogDraft"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogWorkspace"
+          headers:
+            ETag:
+              description: Quoted setup revision
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/Failure"
+        "401":
+          $ref: "#/components/responses/Failure"
+        "403":
+          $ref: "#/components/responses/Failure"
+        "404":
+          $ref: "#/components/responses/Failure"
+        "409":
+          $ref: "#/components/responses/Failure"
+        "422":
+          $ref: "#/components/responses/Failure"
+        "429":
+          $ref: "#/components/responses/Failure"
+        5XX:
+          $ref: "#/components/responses/Failure"
+  /projects/{projectId}/catalog-setup/preview:
+    post:
+      operationId: previewCatalogSetup
+      tags:
+        - Catalog
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - in: query
+          name: dryRun
+          required: true
+          schema:
+            type: boolean
+            const: true
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogPreview"
+          headers:
+            ETag:
+              description: Quoted setup revision
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/Failure"
+        "401":
+          $ref: "#/components/responses/Failure"
+        "403":
+          $ref: "#/components/responses/Failure"
+        "404":
+          $ref: "#/components/responses/Failure"
+        "409":
+          $ref: "#/components/responses/Failure"
+        "422":
+          $ref: "#/components/responses/Failure"
+        "429":
+          $ref: "#/components/responses/Failure"
+        5XX:
+          $ref: "#/components/responses/Failure"
+  /projects/{projectId}/catalog-setup/publish:
+    post:
+      operationId: publishCatalogSetup
+      tags:
+        - Catalog
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogPreview"
+          headers:
+            ETag:
+              description: Quoted setup revision
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/Failure"
+        "401":
+          $ref: "#/components/responses/Failure"
+        "403":
+          $ref: "#/components/responses/Failure"
+        "404":
+          $ref: "#/components/responses/Failure"
+        "409":
+          $ref: "#/components/responses/Failure"
+        "422":
+          $ref: "#/components/responses/Failure"
+        "429":
+          $ref: "#/components/responses/Failure"
+        5XX:
+          $ref: "#/components/responses/Failure"
+  /projects/{projectId}/catalog-setup/boq.xlsx:
+    post:
+      operationId: exportCatalogBoq
+      tags:
+        - Catalog
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/Failure"
+        "401":
+          $ref: "#/components/responses/Failure"
+        "403":
+          $ref: "#/components/responses/Failure"
+        "404":
+          $ref: "#/components/responses/Failure"
+        "409":
+          $ref: "#/components/responses/Failure"
+        "422":
+          $ref: "#/components/responses/Failure"
+        "429":
+          $ref: "#/components/responses/Failure"
+        5XX:
+          $ref: "#/components/responses/Failure"
+  /projects/{projectId}/catalog-setup/boq/preview:
+    post:
+      operationId: previewCatalogBoq
+      tags:
+        - Catalog
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - in: query
+          name: dryRun
+          required: true
+          schema:
+            type: boolean
+            const: true
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogBoqPreview"
+        "400":
+          $ref: "#/components/responses/Failure"
+        "401":
+          $ref: "#/components/responses/Failure"
+        "403":
+          $ref: "#/components/responses/Failure"
+        "404":
+          $ref: "#/components/responses/Failure"
+        "409":
+          $ref: "#/components/responses/Failure"
+        "422":
+          $ref: "#/components/responses/Failure"
+        "429":
+          $ref: "#/components/responses/Failure"
+        5XX:
+          $ref: "#/components/responses/Failure"
+  /projects/{projectId}/tasks/{taskId}/gates/{gateCode}:
+    patch:
+      operationId: updateCatalogGate
+      tags:
+        - Catalog
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+        - $ref: "#/components/parameters/taskId"
+        - in: path
+          name: gateCode
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GateInput"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GateUpdate"
+          headers:
+            ETag:
+              description: Quoted setup revision
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/Failure"
+        "401":
+          $ref: "#/components/responses/Failure"
+        "403":
+          $ref: "#/components/responses/Failure"
+        "404":
+          $ref: "#/components/responses/Failure"
+        "409":
+          $ref: "#/components/responses/Failure"
+        "422":
+          $ref: "#/components/responses/Failure"
+        "429":
+          $ref: "#/components/responses/Failure"
+        5XX:
+          $ref: "#/components/responses/Failure"
 components:
   securitySchemes:
     bearer:
@@ -3152,6 +3677,1222 @@ components:
           schema:
             $ref: "#/components/schemas/ApiError"
   schemas:
+    CatalogUnit:
+      type: string
+      enum:
+        - مترمربع
+        - مجموعه
+        - مترطول
+        - عدد
+        - دستگاه
+        - کیلوگرم
+        - مترمکعب
+        - مورد
+        - نوبت
+        - نقطه عطف
+        - روز
+        - لیتر
+        - واحد
+        - ماه
+    DurationMode:
+      type: string
+      enum:
+        - rate_based
+        - manual_duration
+        - milestone
+    PinnedRelease:
+      type: object
+      required:
+        - id
+        - version
+        - status
+        - publishedAt
+        - wbsSourceFile
+        - rbsSourceFile
+        - wbsChecksum
+        - rbsChecksum
+      properties:
+        id:
+          type: string
+        version:
+          type: string
+        status:
+          const: published
+        publishedAt:
+          type: string
+          format: date-time
+        wbsSourceFile:
+          type: string
+        rbsSourceFile:
+          type: string
+        wbsChecksum:
+          type: string
+        rbsChecksum:
+          type: string
+    CatalogRelease:
+      type: object
+      required:
+        - id
+        - version
+        - status
+        - publishedAt
+        - wbsSourceFile
+        - rbsSourceFile
+        - wbsChecksum
+        - rbsChecksum
+        - counts
+      properties:
+        id:
+          type: string
+        version:
+          type: string
+        status:
+          const: published
+        publishedAt:
+          type: string
+          format: date-time
+        wbsSourceFile:
+          type: string
+        rbsSourceFile:
+          type: string
+        wbsChecksum:
+          type: string
+        rbsChecksum:
+          type: string
+        counts:
+          type: object
+          required:
+            - nodes
+            - schedulable
+            - relations
+            - gates
+            - gateLinks
+            - lbsLevels
+            - norms
+            - evidences
+            - candidates
+          properties:
+            nodes:
+              type: integer
+            schedulable:
+              type: integer
+            relations:
+              type: integer
+            gates:
+              type: integer
+            gateLinks:
+              type: integer
+            lbsLevels:
+              type: integer
+            norms:
+              type: integer
+            evidences:
+              type: integer
+            candidates:
+              type: integer
+    CatalogNode:
+      type: object
+      required:
+        - id
+        - releaseId
+        - code
+        - parentCode
+        - depth
+        - sortOrder
+        - title
+        - kind
+        - schedulable
+        - unit
+        - suggestedLbsPattern
+        - defaultSpecialty
+        - approvalNote
+      properties:
+        id:
+          type: string
+        releaseId:
+          type: string
+        code:
+          type: string
+        parentCode:
+          anyOf:
+            - type: string
+            - type: "null"
+        depth:
+          type: integer
+          minimum: 1
+          maximum: 4
+        sortOrder:
+          type: integer
+        title:
+          type: string
+        kind:
+          type: string
+          enum:
+            - شاخه
+            - بسته کاری
+            - بسته برنامه‌ریزی
+            - فعالیت
+        schedulable:
+          type: boolean
+        unit:
+          anyOf:
+            - $ref: "#/components/schemas/CatalogUnit"
+            - type: "null"
+        suggestedLbsPattern:
+          anyOf:
+            - type: string
+            - type: "null"
+        defaultSpecialty:
+          anyOf:
+            - type: string
+            - type: "null"
+        approvalNote:
+          type: string
+    CatalogTreeNode:
+      allOf:
+        - $ref: "#/components/schemas/CatalogNode"
+        - type: object
+          required:
+            - durationMode
+            - baseCrewSize
+            - baseDailyRate
+            - confidenceGrade
+            - candidateCount
+            - gateCodes
+            - children
+          properties:
+            durationMode:
+              anyOf:
+                - $ref: "#/components/schemas/DurationMode"
+                - type: "null"
+            baseCrewSize:
+              anyOf:
+                - type: integer
+                - type: "null"
+            baseDailyRate:
+              anyOf:
+                - type: string
+                  pattern: ^[0-9]{1,12}(\.[0-9]{1,6})?$
+                - type: "null"
+            confidenceGrade:
+              anyOf:
+                - type: string
+                - type: "null"
+            candidateCount:
+              type: integer
+            gateCodes:
+              type: array
+              items:
+                type: string
+            children:
+              type: array
+              items:
+                $ref: "#/components/schemas/CatalogTreeNode"
+    CatalogNorm:
+      type: object
+      required:
+        - id
+        - releaseId
+        - wbsCode
+        - unit
+        - durationMode
+        - baseCrewSize
+        - baseDailyRate
+        - confidenceGrade
+        - researchStatus
+        - approvalStatus
+        - actionNote
+      properties:
+        id:
+          type: string
+        releaseId:
+          type: string
+        wbsCode:
+          type: string
+        unit:
+          $ref: "#/components/schemas/CatalogUnit"
+        durationMode:
+          $ref: "#/components/schemas/DurationMode"
+        baseCrewSize:
+          anyOf:
+            - type: integer
+            - type: "null"
+        baseDailyRate:
+          anyOf:
+            - type: string
+              pattern: ^[0-9]{1,12}(\.[0-9]{1,6})?$
+            - type: "null"
+        confidenceGrade:
+          type: string
+        researchStatus:
+          type: string
+        approvalStatus:
+          type: string
+        actionNote:
+          type: string
+    CatalogEvidence:
+      type: object
+      required:
+        - id
+        - releaseId
+        - evidenceCode
+        - methodTitle
+        - equivalentCrew
+        - grade
+        - wbsCode
+        - additionalWbsCodes
+        - unit
+        - manHoursPerUnit
+        - output8h
+        - sourceRef
+        - sourceUrl
+        - limitation
+        - isCandidate
+        - candidateStatus
+      properties:
+        id:
+          type: string
+        releaseId:
+          type: string
+        evidenceCode:
+          type: string
+        methodTitle:
+          type: string
+        equivalentCrew:
+          anyOf:
+            - type: integer
+            - type: "null"
+        grade:
+          type: string
+        wbsCode:
+          type: string
+        additionalWbsCodes:
+          type: array
+          items:
+            type: string
+        unit:
+          type: string
+        manHoursPerUnit:
+          anyOf:
+            - type: string
+              pattern: ^[0-9]{1,12}(\.[0-9]{1,6})?$
+            - type: "null"
+        output8h:
+          anyOf:
+            - type: string
+              pattern: ^[0-9]{1,12}(\.[0-9]{1,6})?$
+            - type: "null"
+        sourceRef:
+          type: string
+        sourceUrl:
+          type: string
+        limitation:
+          type: string
+        isCandidate:
+          type: boolean
+        candidateStatus:
+          anyOf:
+            - type: string
+            - type: "null"
+    CatalogRelation:
+      type: object
+      required:
+        - id
+        - releaseId
+        - predecessorCode
+        - successorCode
+        - relType
+        - lagDays
+        - spatialScope
+        - activationCondition
+        - note
+      properties:
+        id:
+          type: string
+        releaseId:
+          type: string
+        predecessorCode:
+          type: string
+        successorCode:
+          type: string
+        relType:
+          type: string
+          enum:
+            - FS
+            - SS
+        lagDays:
+          type: integer
+        spatialScope:
+          type: string
+        activationCondition:
+          type: string
+        note:
+          anyOf:
+            - type: string
+            - type: "null"
+    CatalogGate:
+      type: object
+      required:
+        - id
+        - releaseId
+        - code
+        - title
+        - criteria
+      properties:
+        id:
+          type: string
+        releaseId:
+          type: string
+        code:
+          type: string
+        title:
+          type: string
+        criteria:
+          type: string
+        condition:
+          type: string
+    CatalogDetail:
+      type: object
+      required:
+        - node
+        - norm
+        - candidates
+        - evidences
+        - incoming
+        - outgoing
+        - gates
+      properties:
+        node:
+          $ref: "#/components/schemas/CatalogNode"
+        norm:
+          anyOf:
+            - $ref: "#/components/schemas/CatalogNorm"
+            - type: "null"
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogEvidence"
+        evidences:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogEvidence"
+        incoming:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogRelation"
+        outgoing:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogRelation"
+        gates:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogGate"
+    LbsLevel:
+      type: object
+      required:
+        - releaseId
+        - level
+        - title
+        - example
+        - required
+      properties:
+        releaseId:
+          type: string
+        level:
+          type: integer
+        title:
+          type: string
+        example:
+          type: string
+        required:
+          type: boolean
+    LbsNode:
+      type: object
+      required:
+        - id
+        - level
+        - nodeKind
+        - code
+        - name
+      properties:
+        id:
+          type: string
+        parentId:
+          anyOf:
+            - type: string
+            - type: "null"
+        level:
+          type: integer
+          minimum: 1
+          maximum: 6
+        nodeKind:
+          type: string
+          enum:
+            - site
+            - block
+            - floor
+            - section
+            - space
+            - zone
+            - riser
+            - facade
+            - common
+        code:
+          type: string
+        name:
+          type: string
+        sortOrder:
+          type: integer
+        generated:
+          type: boolean
+        archetypeId:
+          anyOf:
+            - type: string
+            - type: "null"
+    LbsRelation:
+      type: object
+      required:
+        - fromNodeId
+        - toNodeId
+        - relationType
+      properties:
+        fromNodeId:
+          type: string
+        toNodeId:
+          type: string
+        relationType:
+          type: string
+          enum:
+            - SERVES
+            - ENCLOSES
+            - PREV_LEVEL
+    SelectionInput:
+      type: object
+      required:
+        - wbsCode
+      properties:
+        wbsCode:
+          type: string
+        titleOverride:
+          anyOf:
+            - type: string
+            - type: "null"
+        specialty:
+          type: string
+        rateSource:
+          type: string
+          enum:
+            - base
+            - candidate
+            - custom
+        selectedEvidenceCode:
+          anyOf:
+            - type: string
+            - type: "null"
+        dailyRate:
+          anyOf:
+            - type: string
+              pattern: ^[0-9]{1,12}(\.[0-9]{1,6})?$
+            - type: "null"
+        crewSize:
+          type:
+            - string
+            - "null"
+          pattern: ^[0-9]{1,8}(\.[0-9]{1,2})?$
+        defaultManualDays:
+          anyOf:
+            - type: integer
+            - type: "null"
+    CatalogSelection:
+      type: object
+      required:
+        - wbsCode
+        - titleOverride
+        - specialty
+        - rateSource
+        - selectedEvidenceCode
+        - dailyRate
+        - crewSize
+        - defaultManualDays
+        - id
+        - projectId
+        - title
+        - unit
+        - durationMode
+        - confidenceGrade
+        - candidates
+      properties:
+        wbsCode:
+          type: string
+        titleOverride:
+          anyOf:
+            - type: string
+            - type: "null"
+        specialty:
+          type: string
+        rateSource:
+          type: string
+          enum:
+            - base
+            - candidate
+            - custom
+        selectedEvidenceCode:
+          anyOf:
+            - type: string
+            - type: "null"
+        dailyRate:
+          anyOf:
+            - type: string
+              pattern: ^[0-9]{1,12}(\.[0-9]{1,6})?$
+            - type: "null"
+        crewSize:
+          type:
+            - string
+            - "null"
+          pattern: ^[0-9]{1,8}(\.[0-9]{1,2})?$
+        defaultManualDays:
+          anyOf:
+            - type: integer
+            - type: "null"
+        id:
+          type: string
+        projectId:
+          type: string
+        title:
+          type: string
+        unit:
+          $ref: "#/components/schemas/CatalogUnit"
+        durationMode:
+          $ref: "#/components/schemas/DurationMode"
+        confidenceGrade:
+          type: string
+        candidates:
+          type: array
+          items:
+            type: object
+            required:
+              - evidenceCode
+              - methodTitle
+              - equivalentCrew
+              - grade
+              - output8h
+              - dailyRate
+            properties:
+              evidenceCode:
+                type: string
+              methodTitle:
+                type: string
+              equivalentCrew:
+                anyOf:
+                  - type: integer
+                  - type: "null"
+              grade:
+                type: string
+              output8h:
+                type: string
+                pattern: ^[0-9]{1,12}(\.[0-9]{1,6})?$
+              dailyRate:
+                type: string
+                pattern: ^[0-9]{1,12}(\.[0-9]{1,6})?$
+    CatalogAmount:
+      type: object
+      required:
+        - wbsCode
+      properties:
+        wbsCode:
+          type: string
+        lotIndex:
+          type: integer
+          minimum: 1
+        quantity:
+          anyOf:
+            - type: string
+              pattern: ^[0-9]{1,12}(\.[0-9]{1,6})?$
+            - type: "null"
+        manualDurationDays:
+          anyOf:
+            - type: integer
+            - type: "null"
+        crews:
+          type: integer
+          minimum: 1
+      additionalProperties: false
+    CatalogLine:
+      type: object
+      required:
+        - wbsCode
+        - lbsNodeId
+      properties:
+        wbsCode:
+          type: string
+        lotIndex:
+          type: integer
+          minimum: 1
+        quantity:
+          anyOf:
+            - type: string
+              pattern: ^[0-9]{1,12}(\.[0-9]{1,6})?$
+            - type: "null"
+        manualDurationDays:
+          anyOf:
+            - type: integer
+            - type: "null"
+        crews:
+          type: integer
+          minimum: 1
+        lbsNodeId:
+          type: string
+        overrideMode:
+          type: string
+          enum:
+            - inherit
+            - value
+            - exclude
+        templateSourceKey:
+          anyOf:
+            - type: string
+            - type: "null"
+    CatalogArchetype:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+            - private
+            - common
+        area:
+          type: number
+          minimum: 0
+        boq:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogAmount"
+        spaces:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - code
+              - name
+            properties:
+              id:
+                type: string
+              code:
+                type: string
+              name:
+                type: string
+              boq:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CatalogAmount"
+            additionalProperties: false
+      additionalProperties: false
+    CatalogExecution:
+      type: object
+      properties:
+        crewContinuity:
+          type: boolean
+        maxCrews:
+          anyOf:
+            - type: integer
+              minimum: 1
+            - type: "null"
+        floorGroups:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - floorIds
+              - floorMode
+              - unitMode
+            properties:
+              id:
+                type: string
+              floorIds:
+                type: array
+                items:
+                  type: string
+              floorMode:
+                type: string
+                enum:
+                  - serial
+                  - parallel
+              unitMode:
+                type: string
+                enum:
+                  - serial
+                  - parallel
+              overlapDays:
+                type: integer
+                minimum: 0
+            additionalProperties: false
+        specialties:
+          type: array
+          items:
+            type: object
+            required:
+              - specialty
+              - crews
+              - maxCrews
+            properties:
+              specialty:
+                type: string
+              crews:
+                type: integer
+                minimum: 1
+              maxCrews:
+                type: integer
+                minimum: 1
+            additionalProperties: false
+      additionalProperties: false
+    GateInput:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - pending
+            - approved
+            - waived
+            - not_applicable
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 4096
+      additionalProperties: false
+    GateCheck:
+      type: object
+      required:
+        - status
+        - note
+        - projectId
+        - taskId
+        - gateCode
+        - checkedAt
+        - checkedBy
+      properties:
+        status:
+          type: string
+          enum:
+            - pending
+            - approved
+            - waived
+            - not_applicable
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 4096
+        projectId:
+          type: string
+        taskId:
+          type: string
+        gateCode:
+          type: string
+        checkedAt:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        checkedBy:
+          anyOf:
+            - type: string
+            - type: "null"
+    GateUpdate:
+      type: object
+      required:
+        - status
+        - note
+        - projectId
+        - taskId
+        - gateCode
+        - checkedAt
+        - checkedBy
+        - setupRevision
+      properties:
+        status:
+          type: string
+          enum:
+            - pending
+            - approved
+            - waived
+            - not_applicable
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 4096
+        projectId:
+          type: string
+        taskId:
+          type: string
+        gateCode:
+          type: string
+        checkedAt:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        checkedBy:
+          anyOf:
+            - type: string
+            - type: "null"
+        setupRevision:
+          type: integer
+    CatalogDraft:
+      type: object
+      required:
+        - selections
+        - lbsNodes
+        - boq
+      properties:
+        selections:
+          type: array
+          items:
+            $ref: "#/components/schemas/SelectionInput"
+        lbsNodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LbsNode"
+        lbsRelations:
+          type: array
+          items:
+            $ref: "#/components/schemas/LbsRelation"
+        archetypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogArchetype"
+        boq:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogLine"
+        execution:
+          $ref: "#/components/schemas/CatalogExecution"
+      additionalProperties: false
+    CreateCatalogProject:
+      type: object
+      required:
+        - name
+        - startDate
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        code:
+          type: string
+        startDate:
+          type: string
+          format: date
+        location:
+          type: string
+        description:
+          type: string
+        catalogReleaseVersion:
+          type: string
+          default: v1.0
+      additionalProperties: false
+    CatalogProject:
+      type: object
+      required:
+        - id
+        - projectId
+        - name
+        - code
+        - startDate
+        - setupMode
+        - catalogReleaseVersion
+        - release
+        - setupRevision
+        - archetypes
+        - execution
+      properties:
+        id:
+          type: string
+        projectId:
+          type: string
+        name:
+          type: string
+        code:
+          type: string
+        location:
+          type: string
+        description:
+          type: string
+        startDate:
+          type: string
+          format: date
+        setupMode:
+          const: catalog_v2
+        catalogReleaseVersion:
+          type: string
+        release:
+          $ref: "#/components/schemas/PinnedRelease"
+        setupRevision:
+          type: integer
+        archetypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogArchetype"
+        execution:
+          $ref: "#/components/schemas/CatalogExecution"
+    CatalogWorkspace:
+      type: object
+      required:
+        - projectId
+        - name
+        - code
+        - startDate
+        - setupMode
+        - catalogReleaseVersion
+        - release
+        - setupRevision
+        - archetypes
+        - execution
+        - selections
+        - lbsNodes
+        - lbsRelations
+        - boq
+        - selectionHash
+        - lbsLevels
+        - gates
+      properties:
+        projectId:
+          type: string
+        name:
+          type: string
+        code:
+          type: string
+        location:
+          type: string
+        description:
+          type: string
+        startDate:
+          type: string
+          format: date
+        setupMode:
+          const: catalog_v2
+        catalogReleaseVersion:
+          type: string
+        release:
+          $ref: "#/components/schemas/PinnedRelease"
+        setupRevision:
+          type: integer
+        archetypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogArchetype"
+        execution:
+          $ref: "#/components/schemas/CatalogExecution"
+        selections:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogSelection"
+        lbsNodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LbsNode"
+        lbsRelations:
+          type: array
+          items:
+            $ref: "#/components/schemas/LbsRelation"
+        boq:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogLine"
+        selectionHash:
+          type: string
+        lbsLevels:
+          type: array
+          items:
+            $ref: "#/components/schemas/LbsLevel"
+        gates:
+          type: array
+          items:
+            $ref: "#/components/schemas/GateCheck"
+    CatalogBoqPreview:
+      type: object
+      required:
+        - setupRevision
+        - selectionHash
+        - changes
+      properties:
+        setupRevision:
+          type: integer
+        selectionHash:
+          type: string
+        changes:
+          type: array
+          items:
+            type: object
+            required:
+              - wbsCode
+              - lotIndex
+              - quantity
+              - manualDurationDays
+              - crews
+              - lbsNodeId
+              - overrideMode
+              - templateSourceKey
+              - previous
+              - delta
+            properties:
+              wbsCode:
+                type: string
+              lotIndex:
+                type: integer
+                minimum: 1
+              quantity:
+                anyOf:
+                  - type: string
+                    pattern: ^[0-9]{1,12}(\.[0-9]{1,6})?$
+                  - type: "null"
+              manualDurationDays:
+                anyOf:
+                  - type: integer
+                  - type: "null"
+              crews:
+                type: integer
+                minimum: 1
+              lbsNodeId:
+                type: string
+              overrideMode:
+                type: string
+                enum:
+                  - inherit
+                  - value
+                  - exclude
+              templateSourceKey:
+                anyOf:
+                  - type: string
+                  - type: "null"
+              previous:
+                anyOf:
+                  - type: string
+                  - type: "null"
+              delta:
+                $ref: "#/components/schemas/DecimalString"
+              archetypeId:
+                type: string
+              spaceId:
+                type: string
+              targetLabel:
+                type: string
+    CatalogPreview:
+      type: object
+      required:
+        - setupRevision
+        - selectionHash
+        - summary
+        - gateCounts
+        - dependencies
+        - unresolvedRelations
+        - tasks
+      properties:
+        setupRevision:
+          type: integer
+        selectionHash:
+          type: string
+        summary:
+          type: object
+          required:
+            - totalDays
+            - criticalCount
+            - milestones
+            - resolvedRelations
+            - gateCount
+          properties:
+            totalDays:
+              type: integer
+            criticalCount:
+              type: integer
+            milestones:
+              type: integer
+            resolvedRelations:
+              type: integer
+            gateCount:
+              type: integer
+        gateCounts:
+          type: object
+          additionalProperties:
+            type: integer
+        dependencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskDependency"
+        unresolvedRelations:
+          type: array
+          items:
+            type: object
+            required:
+              - predecessorCode
+              - successorCode
+              - relType
+              - lagDays
+              - spatialScope
+              - reason
+              - message
+              - successorTaskId
+            properties:
+              predecessorCode:
+                type: string
+              successorCode:
+                type: string
+              relType:
+                type: string
+                enum:
+                  - FS
+                  - SS
+              lagDays:
+                type: integer
+              spatialScope:
+                type: string
+              reason:
+                type: string
+                enum:
+                  - omitted
+                  - spatial
+                  - cycle
+              message:
+                type: string
+              successorTaskId:
+                type: string
+        tasks:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/ScheduledTask"
+              - $ref: "#/components/schemas/TaskDetails"
+              - type: object
+                required:
+                  - source
+                  - gateCodes
+                properties:
+                  source:
+                    type: string
+                    enum:
+                      - wbs
+                      - manual
+                  lotIndex:
+                    type: integer
+                    minimum: 1
+                  gateCodes:
+                    type: array
+                    items:
+                      type: string
     ApiError:
       type: object
       additionalProperties: false
@@ -4321,6 +6062,13 @@ components:
         startDate:
           type: string
           format: date
+        setupMode:
+          type: string
+          enum:
+            - legacy
+            - catalog_v2
+        catalogReleaseId:
+          type: string
         startISO:
           readOnly: true
           type: string
@@ -4571,6 +6319,26 @@ components:
               properties:
                 source:
                   const: manual
+        - allOf:
+            - $ref: "#/components/schemas/TaskDetails"
+            - type: object
+              required:
+                - source
+                - catalogWbsCode
+                - lbsNodeId
+                - durationMode
+                - isMilestone
+              properties:
+                source:
+                  const: wbs
+                catalogWbsCode:
+                  type: string
+                lbsNodeId:
+                  type: string
+                durationMode:
+                  $ref: "#/components/schemas/DurationMode"
+                isMilestone:
+                  type: boolean
       unevaluatedProperties: false
       type: object
     TaskDependency:
@@ -7673,7 +9441,20 @@ components:
         volume:
           $ref: "#/components/schemas/Quantity"
         dailyRate:
-          $ref: "#/components/schemas/DecimalString"
+          anyOf:
+            - $ref: "#/components/schemas/DecimalString"
+            - type: "null"
+        isMilestone:
+          type: boolean
+        durationMode:
+          $ref: "#/components/schemas/DurationMode"
+        manualDurationDays:
+          type: integer
+          minimum: 1
+        catalogWbsCode:
+          type: string
+        lbsNodeId:
+          type: string
         crews:
           type: integer
           minimum: 1

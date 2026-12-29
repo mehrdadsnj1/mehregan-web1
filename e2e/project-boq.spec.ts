@@ -21,7 +21,7 @@ for (const viewport of [
     await protectedCell.click()
     await expect(protectedCell).toBeChecked()
     await expect(page.getByRole('alert')).toContainText('سوابق')
-    await button(page, 'تعریف پروژه جدید').click()
+    await button(page, 'پروژه با الگوی قدیمی').click()
     await page.getByLabel('نام پروژه', { exact: true }).fill('ساختمان نمونه')
     await page.getByLabel('کد پروژه').fill('P61')
     await page.getByLabel('تعداد تیپ A در گروه ۱').fill('۲')

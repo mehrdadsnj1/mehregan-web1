@@ -12,6 +12,8 @@ export interface ExecutionConfig {
 }
 
 export interface Project {
+  setupMode?: 'legacy' | 'catalog_v2'
+  catalogReleaseId?: string
   id: string
   name: string
   startDate: JalaliDate
@@ -99,8 +101,13 @@ export type ProjectTask = {
   name: string
   location: TaskLocation
   spaceName?: string
-  volume: Quantity
-  dailyRate: number
+  volume: Quantity & { exactValue?: string }
+  exactDailyRate?: string
+  isMilestone?: boolean
+  durationMode?: import('./catalog').DurationMode
+  catalogWbsCode?: string
+  lbsNodeId?: string
+  manualDurationDays?: number
   crews: number
   maxCrews: number
   crewOverride?: boolean
@@ -116,7 +123,11 @@ export type ProjectTask = {
   approvedQuantity?: number
   appliedReportIds?: string[]
   requiredMaterials: MaterialAmount[]
-} & ({ source: 'wbs'; wbsItemId: string } | { source: 'manual'; wbsItemId?: never })
+} & (
+  | { source: 'wbs'; wbsItemId: string; dailyRate: number }
+  | { source: 'wbs'; wbsItemId?: never; catalogWbsCode: string; dailyRate: number | null }
+  | { source: 'manual'; wbsItemId?: never; dailyRate: number }
+)
 
 export interface TaskDependency {
   predecessorTaskId: string

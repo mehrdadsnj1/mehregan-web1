@@ -39,6 +39,11 @@ const {
 } = useGantt()
 const scroller = ref<HTMLElement>()
 const locked = computed(() => optimizing.value || pending.value)
+// A milestone at the exclusive end of the last activity still needs a calendar tick.
+const displayDays = computed(() =>
+  plan.value?.schedule.reduce((days, t) => Math.max(days, t.es + 1), plan.value.durationDays) ?? 0,
+)
+const hasMilestones = computed(() => plan.value?.tasks.some((t) => t.isMilestone))
 function pan(selector: string, step: number) {
   const pane = scroller.value?.querySelector(selector)
   if (pane) pane.scrollBy({ left: -step * pane.clientWidth * 0.75, behavior: 'smooth' })
@@ -108,7 +113,7 @@ function toggleOptimizer() {
               :rows="rows"
               :project="session.project"
               :today="session.today"
-              :duration="plan.durationDays"
+              :duration="displayDays"
               :links="plan.dependencies"
               :zoom="zoom"
               :compare="compare"
@@ -124,6 +129,7 @@ function toggleOptimizer() {
         <GanttPan label="بازه" @move="pan('.gantt-timeline', $event)" />
         <span><i class="bg-danger" />مسیر بحرانی</span><span><i class="bg-primary" />عادی</span>
         <span><i class="bg-success" />تکمیل‌شده</span>
+        <span v-if="hasMilestones"><i class="size-2! rotate-45 bg-ink" />نقطه عطف</span>
         <span v-if="session.project.baseline && compare"><i class="bg-accent" />مبنا</span>
         <span class="ms-auto">امروز {{ fa(session.today) }}</span>
       </div>

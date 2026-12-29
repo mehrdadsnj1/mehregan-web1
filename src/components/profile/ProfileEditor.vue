@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mediaSrc } from '../../services/mediaUrl'
+import MediaImage from '../ui/MediaImage.vue'
 import { BadgeCheck, Upload, PenLine, Trash2 } from 'lucide-vue-next'
 import BaseInput from '../ui/BaseInput.vue'
 import BaseSelect from '../ui/BaseSelect.vue'
@@ -70,9 +70,9 @@ const { auth, self, form, options, save, cancel, changeStatus, pending, upload, 
         >
         <p class="mt-1 text-xs text-muted">برای گزارش‌ها و صورت‌وضعیت‌های پیمانکاران</p>
       </div>
-      <img
+      <MediaImage
         v-if="auth.user?.signatureUrl"
-        :src="mediaSrc(auth.user.signatureUrl)"
+        :src="auth.user.signatureUrl"
         class="h-14 max-w-32 rounded bg-white object-contain"
         alt="پیش‌نمایش امضا"
       />

@@ -29,6 +29,10 @@ Derive the actor from the session. Verify an active account, role assignment, pr
 | parseWbs, importWbs | wbs.read and diff-dependent create, delete, update grants. Require update for changed items, retained links or an import without creations |
 | openSetup, newSetup, createProject, publishProject | projects.read for existing setup, projects.create for new setup and publication, projects.update for replacement. Creation uses the caller's existing project as authorization context |
 | exportBoq, parseBoq | projects.read for template, projects.create or update for editable draft preview |
+| catalogReleases, catalogTree, catalogNode, catalogGates, catalogLevels | wbs.read (or projects.read/create for release & tree browsing). Returns published catalog releases, 4-level WBS tree, node detail (RBS norm, V17 candidates, research evidences, REL links, gates), G01–G25 gates and 6 LBS levels |
+| createCatalogProject | projects.create. Creates an empty `catalog_v2` project pinned to a published release (`v1.0` default) with revision 1 and creator membership |
+| catalogSetup, previewCatalogSetup, exportCatalogBoq | projects.read. Read-only catalog workspace, dry-run schedule preview (`?dryRun=true`) and dynamic two-sheet RTL `boq.xlsx` download |
+| saveCatalogSetup, publishCatalogSetup, previewCatalogBoq, updateCatalogGate | projects.update. Atomic draft save, schedule publication, multipart BOQ diff preview (`?dryRun=true`), and task gate checklist updates (`pending`, `approved`, `waived`, `not_applicable`) |
 | tasks, schedule, dependencies, operationalSchedule, openGantt | gantt.read. Other modules may receive their own limited schedule projections |
 | previewOptimization, saveGantt, publishSchedule | gantt.update for preview, optimization and edits, gantt.create or delete for manual tasks, gantt.approve for baseline issue |
 | items, transactions, openWarehouse | warehouse.read. For WBS editors expose a limited inventory catalog for wbs.read with stock details redacted. Purchase links require procurement.read |
@@ -101,6 +105,17 @@ For unplanned work chosen from a space's WBS list, persist `DailyTaskLog.wbsItem
 | `PROTECTED_SPACE` | Removing a referenced space | این فضا در برنامه ابلاغ‌شده، گزارش روزانه یا اسناد انبار استفاده شده و قابل حذف نیست. |
 | `PROTECTED_ACTIVITY` | Removing a referenced activity | این فعالیت در برنامه ابلاغ‌شده، گزارش روزانه یا اسناد انبار استفاده شده و قابل حذف نیست. |
 | `IDEMPOTENCY_CONFLICT` | A publication key was reused with a different payload or precondition | کلید ثبت قبلاً برای درخواست دیگری استفاده شده است. |
+
+### Catalog-driven projects (`catalog_v2`)
+
+Projects created via `POST /projects/catalog-project` pin a published Master WBS + RBS release (default `v1.0`) and stay empty until explicit publication. Read-only catalog discovery uses `GET /catalog/releases`, `GET /catalog/releases/{version}/tree`, `GET /catalog/releases/{version}/nodes/{code}`, `GET /catalog/releases/{version}/gates` and `GET /catalog/releases/{version}/lbs-levels`.
+
+- All 14 Persian catalog units are supported end-to-end: `مترمربع`, `مجموعه`, `مترطول`, `عدد`, `دستگاه`, `کیلوگرم`, `مترمکعب`, `مورد`, `نوبت`, `نقطه عطف`, `روز`, `لیتر`, `واحد`, `ماه`.
+- Quantities and locked daily productivity rates remain exact decimal strings (up to 12 integer and 6 fractional digits, preserving trailing zeroes such as `99.10` and `199.000001`). Manual-duration and milestone activities keep `dailyRate: null`.
+- `PUT /projects/{projectId}/catalog-setup`, `POST /projects/{projectId}/catalog-setup/publish` and `PATCH /projects/{projectId}/tasks/{taskId}/gates/{gateCode}` require both `Idempotency-Key` and a quoted numeric `If-Match` matching `setupRevision`. `POST /projects/catalog-project` requires `Idempotency-Key`.
+- `POST /projects/{projectId}/catalog-setup/preview?dryRun=true` and `POST /projects/{projectId}/catalog-setup/boq/preview?dryRun=true` require `dryRun=true`, reserve no idempotency key and perform no writes. Preview returns dated `tasks`, `dependencies`, `gateCounts`, `unresolvedRelations` (`omitted` | `spatial` | `cycle` with Persian messages) and `summary`.
+- `POST /projects/{projectId}/catalog-setup/boq.xlsx` exports an RTL workbook with `متره_نرخ_محور`, `مدت_دستی` and hidden `_meta` (`projectId`, `catalogReleaseVersion`, `selectionHash`). Uploading an outdated workbook returns `409 STALE_BOQ_TEMPLATE`.
+- `PATCH /projects/{projectId}/tasks/{taskId}/gates/{gateCode}` updates a single `G01`–`G25` gate check (`pending`, `approved`, `waived`, `not_applicable` + optional `note`), records server actor and timestamp, and advances `setupRevision`. Zero-day milestones (`isMilestone: true`) consume zero days and no crew slot.
 
 ### Stock, reports and billing
 

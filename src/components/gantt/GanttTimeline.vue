@@ -32,7 +32,7 @@ function hover(e: MouseEvent | FocusEvent, item: Activity) {
   tip.value = {
     item,
     x: Math.max(8, Math.min(innerWidth - 264, innerWidth - x - 128)),
-    y: box.y > 150 ? box.y - 139 : box.bottom + 8,
+    y: box.y > 190 ? box.y - 180 : box.bottom + 8,
   }
 }
 function hide() {
@@ -140,7 +140,7 @@ function color(a: Activity) {
               :data-changed="b.row.changed || undefined"
               tabindex="0"
               :aria-label="b.row.label"
-              :aria-description="'پیشرفت ' + fa(b.row.task.progressPercent) + '٪'"
+              :aria-description="b.row.task.isMilestone ? 'نقطه عطف، ۰ روز' : 'پیشرفت ' + fa(b.row.task.progressPercent) + '٪'"
               :class="color(b.row)"
               @click="$emit('select', b.row.id)"
               @keydown.enter="$emit('select', b.row.id)"
@@ -150,8 +150,14 @@ function color(a: Activity) {
               @focus="hover($event, b.row)"
               @blur="hide"
             >
+              <path
+                v-if="b.baseline && !b.baseline.width"
+                :transform="`translate(${b.baseline.x} ${b.y + 16})`"
+                d="M0 -4 L4 0 0 4 -4 0 Z"
+                class="baseline fill-accent"
+              />
               <rect
-                v-if="b.baseline"
+                v-else-if="b.baseline"
                 :x="b.baseline.x"
                 :y="b.y + 14"
                 :width="b.baseline.width"
@@ -159,7 +165,15 @@ function color(a: Activity) {
                 rx="2"
                 class="baseline fill-accent"
               />
+              <path
+                v-if="b.row.task.isMilestone"
+                :data-milestone="b.row.id"
+                :transform="`translate(${b.start} ${b.y})`"
+                d="M0 -11 L11 0 0 11 -11 0 Z"
+                fill="currentColor"
+              />
               <rect
+                v-else
                 :data-bar="b.row.id"
                 :x="b.finish"
                 :y="b.y - 10"
@@ -171,7 +185,7 @@ function color(a: Activity) {
                 stroke-width="3"
               />
               <rect
-                v-if="b.row.task.progressPercent"
+                v-if="b.width && b.row.task.progressPercent"
                 :x="b.start - (b.width * b.row.task.progressPercent) / 100"
                 :y="b.y + 4"
                 :width="(b.width * b.row.task.progressPercent) / 100"
@@ -191,7 +205,7 @@ function color(a: Activity) {
               </text>
             </g>
             <path
-              v-else
+              v-else-if="b.width"
               :d="
                 'M' + b.finish + ' ' + (b.y + 5) + ' v-9 h' + b.width + ' v9 l-5 -5 H' + (b.finish + 5) + ' Z'
               "

@@ -20,6 +20,7 @@ defineEmits<{ select: [id: string]; toggle: [id: string]; crew: [id: string, cre
             <div
               v-if="'task' in r"
               :data-task="r.id"
+              :data-catalog-code="r.task.catalogWbsCode"
               class="task-grid h-full cursor-pointer hover:bg-canvas"
               :class="{ 'bg-surface': selected === r.id || r.changed }"
               @click="$emit('select', r.id)"
@@ -29,17 +30,28 @@ defineEmits<{ select: [id: string]; toggle: [id: string]; crew: [id: string, cre
                 :title="r.label"
                 @click.stop="$emit('select', r.id)"
               >
-                <Diamond v-if="r.timing.isCritical" :size="9" class="fill-danger text-danger" />
-                <span v-if="r.code" class="text-[11px] text-muted">{{ r.code }}</span>
+                <Diamond
+                  v-if="r.task.isMilestone"
+                  :size="12"
+                  class="shrink-0 fill-current"
+                  :class="r.timing.isCritical ? 'text-danger' : 'text-primary'"
+                  aria-label="نقطه عطف"
+                />
+                <span v-else-if="r.timing.isCritical" class="size-2 shrink-0 rounded-full bg-danger" />
+                <span v-if="r.code && !r.task.catalogWbsCode" class="text-[11px] text-muted">{{ r.code }}</span>
                 <span class="grid min-w-0 text-start">
                   <span class="truncate font-medium">{{ fa(r.task.name) }}</span>
-                  <span class="truncate text-[10px] text-muted">{{ r.space }}</span>
+                  <span class="truncate text-[10px] text-muted">
+                    <bdi v-if="r.task.catalogWbsCode" dir="ltr" class="me-1">{{ r.code }}</bdi>
+                    {{ r.space }}
+                  </span>
                 </span>
                 <StatusBadge v-if="r.task.source === 'manual'" variant="gold">دستی</StatusBadge>
               </button>
               <span>{{ fa(r.timing.durationDays) }} روز</span>
+              <span v-if="r.task.isMilestone">—</span>
               <InlineCrew
-                v-if="editable"
+                v-else-if="editable"
                 :crews="r.task.crews"
                 :label="r.label"
                 :limit="Math.min(limit, r.task.maxCrews)"

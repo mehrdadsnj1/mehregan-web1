@@ -31,14 +31,14 @@ export function datedSchedule(project: Project, network: Network) {
   const schedule = cpm.tasks.map((t) => ({
     ...t,
     startDate: date.offset(t.es),
-    finishDate: date.offset(t.ef - 1),
+    finishDate: date.offset(t.durationDays ? t.ef - 1 : t.es),
   }))
   return {
     ...network,
     schedule,
     durationDays: cpm.durationDays,
     critical: schedule.filter((t) => t.isCritical).length,
-    finish: date.offset(Math.max(0, cpm.durationDays - 1)),
+    finish: date.offset(cpm.tasks.reduce((last, t) => Math.max(last, t.ef - 1, t.es), 0)),
   }
 }
 export type GanttPlan = ReturnType<typeof datedSchedule>
@@ -149,6 +149,7 @@ export function reviseGantt(project: Project, network: Network, change: Resolved
     task.crews = crews
     if (startOffset === null) delete task.startOffset
     else if (startOffset !== undefined) task.startOffset = startOffset
+    if (task.isMilestone && durationOverride != null) throw new Error('مدت نقطه عطف باید صفر باشد.')
     if (durationOverride === null) delete task.durationOverride
     else if (durationOverride !== undefined) task.durationOverride = durationOverride
     if (links) {

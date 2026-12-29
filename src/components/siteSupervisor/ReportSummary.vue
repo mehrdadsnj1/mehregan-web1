@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mediaSrc } from '../../services/mediaUrl'
+import MediaImage from '../ui/MediaImage.vue'
 import { computed } from 'vue'
 import { ClipboardCheck, Image, Users, Check } from 'lucide-vue-next'
 import type { DailyReport } from '../../types/dailyReport'
@@ -132,8 +132,8 @@ const roles = ['سرپرست کارگاه', 'مدیر اجرایی', 'مدیر �
       </p>
       <div class="grid gap-3" :class="!full && 'grid-cols-2'">
         <figure v-for="m in report.media" :key="m.id">
-          <img
-            :src="mediaSrc(m.imageUrl)"
+          <MediaImage
+            :src="m.imageUrl"
             :alt="m.caption"
             class="w-full rounded-md object-cover"
             :class="!full && 'aspect-video'"

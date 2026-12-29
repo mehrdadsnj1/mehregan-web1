@@ -249,7 +249,7 @@ describe('publication, protection and access', () => {
   it('retains manual tasks, dependencies, progress and contractor assignments during edits', async () => {
     transaction((db) => {
       const { wbsItemId, source, ...base } = db.tasks[0]!
-      db.tasks.push({ ...base, source: 'manual', id: 'manual', name: 'بازرسی' })
+      db.tasks.push({ ...base, source: 'manual', id: 'manual', name: 'بازرسی', dailyRate: 1 })
       db.dependencies.push({
         predecessorTaskId: base.id,
         successorTaskId: 'manual',

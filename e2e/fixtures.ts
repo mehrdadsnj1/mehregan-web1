@@ -14,7 +14,10 @@ export function attachBrowserChecks(
   context: BrowserContext,
   baseURL: string,
   errors: string[],
+  staleChecks?: Promise<void>[],
 ) {
+  let staleSeen = false
+  let staleConsole = false
   let pendingAuth401 = 0
   context.on('weberror', (event) => errors.push(String(event.error())))
   context.on('console', (message) => {
@@ -27,6 +30,15 @@ export function attachBrowserChecks(
       text.includes('Failed to load resource')
     ) {
       pendingAuth401--
+      return
+    }
+    if (
+      staleConsole &&
+      text.includes('Failed to load resource') &&
+      text.includes('status of 409') &&
+      new URL(message.location().url || baseURL, baseURL).pathname.endsWith('/boq/preview')
+    ) {
+      staleConsole = false
       return
     }
     errors.push(text)
@@ -43,6 +55,30 @@ export function attachBrowserChecks(
     if (response.status() >= 400) {
       if (isExpectedAuth401(response.url(), response.status())) {
         pendingAuth401++
+        return
+      }
+      const url = new URL(response.url())
+      if (
+        isApiE2e &&
+        staleChecks &&
+        !staleSeen &&
+        response.status() === 409 &&
+        response.request().method() === 'POST' &&
+        /^\/api\/v1\/projects\/[^/]+\/(?:catalog-setup\/)?boq\/preview$/.test(url.pathname) &&
+        url.search === '?dryRun=true'
+      ) {
+        staleSeen = true
+        staleConsole = true
+        staleChecks.push(
+          response
+            .json()
+            .then((body) => {
+              if (body.code !== 'STALE_BOQ_TEMPLATE') errors.push('Unexpected BOQ conflict ' + body.code)
+            })
+            .catch(() => {
+              errors.push('Invalid BOQ conflict response')
+            }),
+        )
         return
       }
       errors.push(response.status() + ' ' + response.url())
@@ -72,8 +108,13 @@ export const test = base.extend<{ browserChecks: void }>({
       const errors: string[] = []
       const children: BrowserContext[] = []
       contextMeta.set(context, { baseURL: baseURL!, errors, children })
-      attachBrowserChecks(context, baseURL!, errors)
+      const staleChecks: Promise<void>[] = []
+      const boq = testInfo.title.startsWith('BOQ matrix, Excel and scoped overrides at ') ||
+        testInfo.title.startsWith('Catalog v2 round trip at ')
+      attachBrowserChecks(context, baseURL!, errors, boq ? staleChecks : undefined)
       await use()
+      await Promise.all(staleChecks)
+      if (boq && isApiE2e) expect(staleChecks).toHaveLength(1)
       for (const child of children) {
         await child.close().catch(() => {})
       }

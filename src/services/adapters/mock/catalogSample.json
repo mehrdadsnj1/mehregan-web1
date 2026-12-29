@@ -1,0 +1,410 @@
+{
+  "rows": [
+    {
+      "code": "02",
+      "parentCode": null,
+      "depth": 1,
+      "title": "طراحی و مهندسی",
+      "kind": "شاخه",
+      "schedulable": false,
+      "unit": null,
+      "suggestedLbsPattern": null,
+      "defaultSpecialty": null,
+      "durationMode": null,
+      "baseCrewSize": null,
+      "baseDailyRate": null,
+      "confidenceGrade": null,
+      "gateCodes": []
+    },
+    {
+      "code": "02.01",
+      "parentCode": "02",
+      "depth": 2,
+      "title": "معماری",
+      "kind": "بسته برنامه‌ریزی",
+      "schedulable": true,
+      "unit": "مجموعه",
+      "suggestedLbsPattern": "پروژه / بسته / دامنه تحویل یا قرارداد",
+      "defaultSpecialty": "معماری",
+      "durationMode": "manual_duration",
+      "baseCrewSize": null,
+      "baseDailyRate": null,
+      "confidenceGrade": "—",
+      "gateCodes": [
+        "G01"
+      ]
+    },
+    {
+      "code": "04",
+      "parentCode": null,
+      "depth": 1,
+      "title": "عملیات اجرایی",
+      "kind": "شاخه",
+      "schedulable": false,
+      "unit": null,
+      "suggestedLbsPattern": null,
+      "defaultSpecialty": null,
+      "durationMode": null,
+      "baseCrewSize": null,
+      "baseDailyRate": null,
+      "confidenceGrade": null,
+      "gateCodes": []
+    },
+    {
+      "code": "04.05",
+      "parentCode": "04",
+      "depth": 2,
+      "title": "سازه",
+      "kind": "شاخه",
+      "schedulable": false,
+      "unit": null,
+      "suggestedLbsPattern": null,
+      "defaultSpecialty": null,
+      "durationMode": null,
+      "baseCrewSize": null,
+      "baseDailyRate": null,
+      "confidenceGrade": null,
+      "gateCodes": []
+    },
+    {
+      "code": "04.05.03",
+      "parentCode": "04.05",
+      "depth": 3,
+      "title": "سقف‌ها",
+      "kind": "بسته کاری",
+      "schedulable": false,
+      "unit": null,
+      "suggestedLbsPattern": null,
+      "defaultSpecialty": null,
+      "durationMode": null,
+      "baseCrewSize": null,
+      "baseDailyRate": null,
+      "confidenceGrade": null,
+      "gateCodes": []
+    },
+    {
+      "code": "04.05.03.06",
+      "parentCode": "04.05.03",
+      "depth": 4,
+      "title": "نصب عرشه فولادی",
+      "kind": "فعالیت",
+      "schedulable": true,
+      "unit": "مترمربع",
+      "suggestedLbsPattern": "تراز / عضو / زون",
+      "defaultSpecialty": "سازه",
+      "durationMode": "rate_based",
+      "baseCrewSize": 4,
+      "baseDailyRate": "100",
+      "confidenceGrade": "E",
+      "gateCodes": [
+        "G02",
+        "G03",
+        "G04",
+        "G05"
+      ]
+    },
+    {
+      "code": "04.07",
+      "parentCode": "04",
+      "depth": 2,
+      "title": "تأسیسات مکانیکی",
+      "kind": "شاخه",
+      "schedulable": false,
+      "unit": null,
+      "suggestedLbsPattern": null,
+      "defaultSpecialty": null,
+      "durationMode": null,
+      "baseCrewSize": null,
+      "baseDailyRate": null,
+      "confidenceGrade": null,
+      "gateCodes": []
+    },
+    {
+      "code": "04.07.02",
+      "parentCode": "04.07",
+      "depth": 3,
+      "title": "فاضلاب",
+      "kind": "بسته کاری",
+      "schedulable": false,
+      "unit": null,
+      "suggestedLbsPattern": null,
+      "defaultSpecialty": null,
+      "durationMode": null,
+      "baseCrewSize": null,
+      "baseDailyRate": null,
+      "confidenceGrade": null,
+      "gateCodes": []
+    },
+    {
+      "code": "04.07.02.05",
+      "parentCode": "04.07.02",
+      "depth": 4,
+      "title": "اجرای رایزرهای فاضلاب",
+      "kind": "فعالیت",
+      "schedulable": true,
+      "unit": "مترطول",
+      "suggestedLbsPattern": "سیستم / رایزر / طبقه / واحد / فضا",
+      "defaultSpecialty": "تأسیسات مکانیکی",
+      "durationMode": "rate_based",
+      "baseCrewSize": 2,
+      "baseDailyRate": "22",
+      "confidenceGrade": "E",
+      "gateCodes": [
+        "G02",
+        "G03",
+        "G04",
+        "G05"
+      ]
+    },
+    {
+      "code": "04.07.02.06",
+      "parentCode": "04.07.02",
+      "depth": 4,
+      "title": "اجرای لوله‌های ونت",
+      "kind": "فعالیت",
+      "schedulable": true,
+      "unit": "مترطول",
+      "suggestedLbsPattern": "سیستم / رایزر / طبقه / واحد / فضا",
+      "defaultSpecialty": "تأسیسات مکانیکی",
+      "durationMode": "rate_based",
+      "baseCrewSize": 2,
+      "baseDailyRate": "30",
+      "confidenceGrade": "E",
+      "gateCodes": [
+        "G02",
+        "G03",
+        "G04",
+        "G05"
+      ]
+    },
+    {
+      "code": "04.09",
+      "parentCode": "04",
+      "depth": 2,
+      "title": "نازک‌کاری معماری",
+      "kind": "شاخه",
+      "schedulable": false,
+      "unit": null,
+      "suggestedLbsPattern": null,
+      "defaultSpecialty": null,
+      "durationMode": null,
+      "baseCrewSize": null,
+      "baseDailyRate": null,
+      "confidenceGrade": null,
+      "gateCodes": []
+    },
+    {
+      "code": "04.09.07",
+      "parentCode": "04.09",
+      "depth": 3,
+      "title": "سرامیک کف",
+      "kind": "بسته کاری",
+      "schedulable": false,
+      "unit": null,
+      "suggestedLbsPattern": null,
+      "defaultSpecialty": null,
+      "durationMode": null,
+      "baseCrewSize": null,
+      "baseDailyRate": null,
+      "confidenceGrade": null,
+      "gateCodes": []
+    },
+    {
+      "code": "04.09.07.02",
+      "parentCode": "04.09.07",
+      "depth": 4,
+      "title": "نصب سرامیک کف",
+      "kind": "فعالیت",
+      "schedulable": true,
+      "unit": "مترمربع",
+      "suggestedLbsPattern": "طبقه / واحد / فضا",
+      "defaultSpecialty": "سرامیک کف",
+      "durationMode": "rate_based",
+      "baseCrewSize": 1,
+      "baseDailyRate": "20",
+      "confidenceGrade": "D*",
+      "gateCodes": [
+        "G02",
+        "G03",
+        "G04",
+        "G05"
+      ]
+    },
+    {
+      "code": "05",
+      "parentCode": null,
+      "depth": 1,
+      "title": "تحویل و راه‌اندازی",
+      "kind": "شاخه",
+      "schedulable": false,
+      "unit": null,
+      "suggestedLbsPattern": null,
+      "defaultSpecialty": null,
+      "durationMode": null,
+      "baseCrewSize": null,
+      "baseDailyRate": null,
+      "confidenceGrade": null,
+      "gateCodes": []
+    },
+    {
+      "code": "05.05",
+      "parentCode": "05",
+      "depth": 2,
+      "title": "تحویل پروژه",
+      "kind": "شاخه",
+      "schedulable": false,
+      "unit": null,
+      "suggestedLbsPattern": null,
+      "defaultSpecialty": null,
+      "durationMode": null,
+      "baseCrewSize": null,
+      "baseDailyRate": null,
+      "confidenceGrade": null,
+      "gateCodes": []
+    },
+    {
+      "code": "05.05.08",
+      "parentCode": "05.05",
+      "depth": 3,
+      "title": "تحویل پروژه به کارفرما",
+      "kind": "فعالیت",
+      "schedulable": true,
+      "unit": "نقطه عطف",
+      "suggestedLbsPattern": "پروژه / بسته / دامنه تحویل یا قرارداد",
+      "defaultSpecialty": "تحویل پروژه",
+      "durationMode": "milestone",
+      "baseCrewSize": 0,
+      "baseDailyRate": null,
+      "confidenceGrade": "—",
+      "gateCodes": [
+        "G18",
+        "G20"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "code": "G01",
+      "title": "آغاز / محدوده پروژه مصوب",
+      "criteria": "تاریخ مبنا، محدوده و مجوز شروع پروژه تعیین شده باشد."
+    },
+    {
+      "code": "G02",
+      "title": "نقشه اجرایی مصوب (QC09)",
+      "criteria": "آخرین رویژن مرتبط، هماهنگی تخصص‌ها و تأیید مسئول ذی‌صلاح کنترل شود؛ مانع صدور دستور کار در صورت عدم تأیید."
+    },
+    {
+      "code": "G03",
+      "title": "آمادگی جبهه کاری (QC01)",
+      "criteria": "دسترسی، رفع موانع، تکمیل پیش‌نیازهای فنی و تحویل محل اجرا."
+    },
+    {
+      "code": "G04",
+      "title": "آمادگی منابع و مصالح",
+      "criteria": "تأمین مصالح، اکیپ و ابزار؛ QC04 حسب نیاز."
+    },
+    {
+      "code": "G05",
+      "title": "ایمنی و مجوز کار (QC05)",
+      "criteria": "تأیید ایمنی کار مربوط، حفاظت و مجوزهای ضروری."
+    },
+    {
+      "code": "G18",
+      "title": "مجوز و تأییدیه قانونی مرتبط",
+      "criteria": "انشعابات، استاندارد آسانسور، پایان کار و سایر مدارک حسب فعالیت و قرارداد."
+    },
+    {
+      "code": "G20",
+      "title": "تأیید کیفیت / تحویل کار",
+      "criteria": "QC02 و حسب نیاز QC03، QC06، QC07، QC08؛ مسئول ذی‌صلاح."
+    }
+  ],
+  "levels": [
+    {
+      "level": 1,
+      "title": "پروژه",
+      "example": "پروژه الهیه ۱۴",
+      "required": true
+    },
+    {
+      "level": 2,
+      "title": "بلوک",
+      "example": "بلوک A",
+      "required": false
+    },
+    {
+      "level": 3,
+      "title": "طبقه یا تراز",
+      "example": "طبقه دوم / زیرزمین",
+      "required": false
+    },
+    {
+      "level": 4,
+      "title": "بخش",
+      "example": "واحد ۲۰۲ / مشاعات",
+      "required": false
+    },
+    {
+      "level": 5,
+      "title": "فضا",
+      "example": "آشپزخانه / پذیرایی",
+      "required": false
+    },
+    {
+      "level": 6,
+      "title": "زون یا سطح",
+      "example": "کف / سقف / بدنه / محور سازه‌ای / ضلع",
+      "required": false
+    }
+  ],
+  "candidates": [
+    {
+      "evidenceCode": "V15.18-17",
+      "wbsCode": "04.05.03.06",
+      "additionalWbsCodes": [],
+      "methodTitle": "نصب ورق عرشه فولادی گیج 22",
+      "unit": "مترمربع",
+      "equivalentCrew": 4,
+      "manHoursPerUnit": "0.188368",
+      "output8h": "169.879845",
+      "sourceRef": "Estimating in Building Construction — Fig 12.11",
+      "sourceUrl": "https://fliphtml5.com/fifsa/klvc/Estimating_in_Building_Construction/158/",
+      "grade": "C — مشروط",
+      "limitation": "بازه منبع 1 تا 2.5 نفرساعت/۱۰۰ فوت مربع؛ ۱۰۰ فوت مربع = ۹٫۲۹۰۳۰۴ مترمربع؛ مقدار مرکزی وسط بازه؛ اکیپ معادل ۴ نفر؛ تطابق ضخامت و روش تثبیت ضروری؛ بتن و گل‌میخ جدا.",
+      "isCandidate": true,
+      "candidateStatus": "مشروط؛ نیازمند تأیید"
+    },
+    {
+      "evidenceCode": "V15.18-18",
+      "wbsCode": "04.05.03.06",
+      "additionalWbsCodes": [],
+      "methodTitle": "نصب ورق عرشه فولادی گیج 18",
+      "unit": "مترمربع",
+      "equivalentCrew": 4,
+      "manHoursPerUnit": "0.322917",
+      "output8h": "99.096576",
+      "sourceRef": "Estimating in Building Construction — Fig 12.11",
+      "sourceUrl": "https://fliphtml5.com/fifsa/klvc/Estimating_in_Building_Construction/158/",
+      "grade": "C — مشروط",
+      "limitation": "بازه منبع 2 تا 4 نفرساعت/۱۰۰ فوت مربع؛ ۱۰۰ فوت مربع = ۹٫۲۹۰۳۰۴ مترمربع؛ مقدار مرکزی وسط بازه؛ اکیپ معادل ۴ نفر؛ تطابق ضخامت و روش تثبیت ضروری؛ بتن و گل‌میخ جدا.",
+      "isCandidate": true,
+      "candidateStatus": "مشروط؛ نیازمند تأیید"
+    },
+    {
+      "evidenceCode": "V15.18-19",
+      "wbsCode": "04.05.03.06",
+      "additionalWbsCodes": [],
+      "methodTitle": "نصب ورق عرشه فولادی گیج 14",
+      "unit": "مترمربع",
+      "equivalentCrew": 4,
+      "manHoursPerUnit": "0.376737",
+      "output8h": "84.939922",
+      "sourceRef": "Estimating in Building Construction — Fig 12.11",
+      "sourceUrl": "https://fliphtml5.com/fifsa/klvc/Estimating_in_Building_Construction/158/",
+      "grade": "C — مشروط",
+      "limitation": "بازه منبع 2.5 تا 4.5 نفرساعت/۱۰۰ فوت مربع؛ ۱۰۰ فوت مربع = ۹٫۲۹۰۳۰۴ مترمربع؛ مقدار مرکزی وسط بازه؛ اکیپ معادل ۴ نفر؛ تطابق ضخامت و روش تثبیت ضروری؛ بتن و گل‌میخ جدا.",
+      "isCandidate": true,
+      "candidateStatus": "مشروط؛ نیازمند تأیید"
+    }
+  ]
+}

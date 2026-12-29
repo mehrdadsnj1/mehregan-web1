@@ -103,6 +103,30 @@ function mapField(key: string, value: unknown, row: object, direction: Direction
 function mapValues(value: unknown, direction: Direction): unknown {
   if (Array.isArray(value)) return value.map((item) => mapValues(item, direction))
   if (!value || typeof value !== 'object') return value
+  // Catalog tasks can use all 18 digits of NUMERIC(18,6). Keep their original text
+  // for display while preserving the numeric projection used by legacy charts.
+  if ('catalogWbsCode' in value && value.catalogWbsCode && 'volume' in value && 'dailyRate' in value) {
+    const { volume, dailyRate, ...rest } = value
+    if (volume && typeof volume === 'object' && 'value' in volume && 'unit' in volume) {
+      const fields = mapValues(rest, direction) as Record<string, unknown>
+      if (direction === 'decode') {
+        const numeric = (v: unknown) => {
+          if (typeof v !== 'string' || !/^\d{1,12}(\.\d{1,6})?$/.test(v))
+            throw new Error('مقدار اعشاری فعالیت معتبر نیست.')
+          return Number(v)
+        }
+        return {
+          ...fields, volume: { unit: volume.unit, value: numeric(volume.value), exactValue: volume.value },
+          dailyRate: dailyRate === null ? null : numeric(dailyRate),
+          ...(dailyRate !== null && { exactDailyRate: dailyRate }),
+        }
+      }
+      const rate = fields.exactDailyRate ?? (dailyRate === null ? null : decimal(dailyRate, direction))
+      delete fields.exactDailyRate
+      return { ...fields, dailyRate: rate, volume: { unit: volume.unit,
+        value: 'exactValue' in volume ? volume.exactValue : decimal(volume.value, direction) } }
+    }
+  }
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => [key, mapField(key, item, value, direction)]),
   )

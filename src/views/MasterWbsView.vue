@@ -1,122 +1,98 @@
 <script setup lang="ts">
-import { computed, ref, nextTick } from 'vue'
-import { Plus, Sheet, Network } from 'lucide-vue-next'
+import { computed, defineAsyncComponent, nextTick, ref } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
+import { ArrowUp, Library, LockKeyhole, Network } from 'lucide-vue-next'
 import BaseCard from '../components/ui/BaseCard.vue'
-import BaseModal from '../components/ui/BaseModal.vue'
 import BaseButton from '../components/ui/BaseButton.vue'
 import EmptyState from '../components/ui/EmptyState.vue'
 import StatusBadge from '../components/ui/StatusBadge.vue'
-import ActivityInspector from '../components/wbs/ActivityInspector.vue'
-import WbsTree from '../components/wbs/WbsTree.vue'
-import WbsItemModal from '../components/wbs/WbsItemModal.vue'
-import WbsExcelModal from '../components/wbs/WbsExcelModal.vue'
-import { useMasterWbs } from '../composables/useMasterWbs'
-import { useWbsEditor } from '../composables/useWbsEditor'
-import type { WbsActivity, WbsChapter } from '../types/wbs'
+import CatalogTree from '../components/catalog/CatalogTree.vue'
+import CatalogInspector from '../components/catalog/CatalogInspector.vue'
+import { catalog } from '../services/adapters'
+import type { CatalogTreeNode } from '../types/catalog'
 import { fa } from '../utils/persian'
 
-const workspace = useMasterWbs()
-const { access, activities, chapters, ready, busy, failure } = workspace
-const editor = useWbsEditor(workspace)
-const { draft, selected, confirming, removing, dirty, guard, remove, discard } = editor
-const excel = ref(false),
-  adding = ref(false),
-  mode = ref<'group' | 'activity'>('group'),
-  chapter = ref<WbsChapter>()
-const deleting = computed({
-  get: () => !!removing.value,
-  set: (v) => {
-    if (!v) removing.value = undefined
-  },
-})
+const LegacyWbsExcel = defineAsyncComponent(() => import('../components/catalog/LegacyWbsExcel.vue'))
+
+const active = ref('')
+const tree = ref<HTMLElement>()
 const inspector = ref<HTMLElement>()
-function showDialog(kind: 'group' | 'activity', target?: WbsChapter) {
-  guard(() => {
-    failure.value = ''
-    chapter.value = target
-    mode.value = kind
-    adding.value = true
-  })
+
+const releases = useQuery({ queryKey: ['catalog', 'releases'], queryFn: catalog.releases })
+const release = computed(() => releases.data.value?.[0])
+const version = computed(() => release.value?.version ?? '')
+const { data: nodes, error: treeError, refetch: reloadTree } = useQuery({
+  queryKey: ['catalog', 'tree', version],
+  queryFn: () => catalog.tree(version.value),
+  enabled: computed(() => !!version.value),
+  staleTime: Infinity,
+})
+const { data: detail, error: detailError, refetch: reloadDetail } = useQuery({
+  queryKey: ['catalog', 'node', version, active],
+  queryFn: () => catalog.node(version.value, active.value),
+  enabled: computed(() => !!version.value && !!active.value),
+  staleTime: Infinity,
+})
+const failure = computed(() => releases.error.value ?? treeError.value)
+function retry() {
+  if (releases.error.value) void releases.refetch()
+  else void reloadTree()
 }
-function showInspector() {
-  if (window.matchMedia('(max-width: 1023px)').matches)
-    void nextTick(() => inspector.value?.scrollIntoView({ block: 'start' }))
-}
-function newActivity(item: WbsActivity) {
-  editor.load(item, true)
-  workspace.search.value = ''
-  workspace.filter.value = 'همه'
-  showInspector()
-}
-function choose(item: WbsActivity) {
-  editor.select(item)
-  if (!confirming.value) showInspector()
+async function inspect(node: CatalogTreeNode) {
+  active.value = node.code
+  if (node.schedulable && window.matchMedia('(max-width: 1023px)').matches) {
+    await nextTick()
+    inspector.value?.scrollIntoView({ block: 'start' })
+  }
 }
 </script>
+
 <template>
-  <div v-if="access.read && ready" class="mx-auto grid min-w-0 max-w-[1440px] grid-cols-1 gap-5 pb-20">
+  <div class="mx-auto grid min-w-0 max-w-[1440px] grid-cols-1 gap-5 pb-20">
     <BaseCard class="rounded-xl">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-3">
-          <h2 class="text-base font-bold">بانک ساختار شکست مادر (Master WBS) و راندمان‌ها</h2>
-          <StatusBadge variant="gold" class="rounded-full"
-            >{{ fa(activities.length) }} فعالیت پایه</StatusBadge
-          >
-          <StatusBadge v-if="!access.update && !access.create && !access.delete">فقط مشاهده</StatusBadge>
+        <div class="flex flex-wrap items-center gap-2">
+          <Library :size="21" class="text-primary" />
+          <h2 class="text-base font-bold">بانک مادر <bdi dir="ltr">WBS + RBS</bdi></h2>
+          <StatusBadge v-if="release" variant="gold">
+            <LockKeyhole :size="13" />نسخه منتشرشده <bdi dir="ltr">{{ release.version }}</bdi>
+          </StatusBadge>
         </div>
-        <div class="flex flex-wrap gap-2">
-          <BaseButton variant="outline" :disabled="busy" @click="excel = true"
-            ><Sheet :size="16" />ورود / خروجی اکسل WBS</BaseButton
-          >
-          <BaseButton :disabled="!access.create || !chapters.length || busy" @click="showDialog('activity')"
-            ><Plus :size="16" />افزودن فعالیت جدید به بانک</BaseButton
-          >
+        <div v-if="release" class="flex flex-wrap gap-3 text-xs text-muted">
+          <span data-testid="catalog-count">{{ fa(release.counts.nodes) }} ردیف</span>
+          <span class="font-bold text-primary">{{ fa(release.counts.schedulable) }} قلم قابل برنامه‌ریزی</span>
         </div>
       </div>
     </BaseCard>
-    <div class="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-12">
-      <WbsTree
-        class="lg:sticky lg:top-24 lg:col-span-5"
-        :workspace="workspace"
-        :selected="selected"
-        @select="choose"
-        @add="(c) => showDialog(c ? 'activity' : 'group', c)"
-        @edit="(c) => showDialog('group', c)"
-        @remove="(c) => guard(() => (removing = c))"
-      />
-      <div ref="inspector" class="min-w-0 scroll-mt-24 lg:col-span-7">
-        <ActivityInspector v-if="draft" :key="draft.item.id" :workspace="workspace" :editor="editor" />
-        <BaseCard v-else
-          ><EmptyState title="فعالیتی انتخاب نشده است"
-            ><template #icon><Network :size="28" /></template>از فهرست فصل‌ها یک فعالیت اضافه
-            کنید.</EmptyState
-          ></BaseCard
-        >
+    <div v-if="failure" role="alert" class="text-danger">
+      {{ failure.message }}
+      <BaseButton variant="ghost" @click="retry">تلاش مجدد</BaseButton>
+    </div>
+    <EmptyState v-else-if="releases.data.value?.length === 0" title="نسخه منتشرشده‌ای در دسترس نیست" />
+    <p v-else-if="!nodes" role="status">در حال دریافت بانک مادر…</p>
+    <div v-else class="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-12">
+      <div ref="tree" class="min-w-0 scroll-mt-24 lg:sticky lg:top-24 lg:order-2 lg:col-span-6">
+        <CatalogTree :nodes="nodes" :active="active" @select="inspect" />
+      </div>
+      <div ref="inspector" class="min-w-0 scroll-mt-24 lg:col-span-6">
+        <BaseButton v-if="active" variant="ghost" class="mb-2 lg:hidden"
+          @click="tree?.scrollIntoView({ block: 'start' })">
+          <ArrowUp :size="16" /> بازگشت به درخت
+        </BaseButton>
+        <BaseCard v-if="!active">
+          <EmptyState title="جزئیات ردیف">
+            <template #icon><Network :size="28" /></template>
+            برای مشاهده راندمان، روابط و کنترل‌ها، یک ردیف از درخت انتخاب کنید.
+          </EmptyState>
+        </BaseCard>
+        <div v-else-if="detailError" role="alert" class="text-danger">
+          {{ detailError.message }}
+          <BaseButton variant="ghost" @click="reloadDetail()">تلاش مجدد</BaseButton>
+        </div>
+        <CatalogInspector v-else-if="detail" :detail="detail" />
+        <p v-else role="status">در حال دریافت جزئیات…</p>
       </div>
     </div>
-    <WbsItemModal
-      v-if="adding"
-      v-model="adding"
-      :workspace="workspace"
-      :mode="mode"
-      :chapter="chapter"
-      @activity="newActivity"
-    />
-    <WbsExcelModal v-if="excel" v-model="excel" :workspace="workspace" :dirty="dirty" />
-    <BaseModal v-model="confirming" title="تغییرات ذخیره نشده">
-      <p>تغییرات این فعالیت ذخیره نشده است. از تغییرات صرف‌نظر می‌کنید؟</p>
-      <div class="mt-5 flex flex-wrap justify-end gap-2">
-        <BaseButton variant="outline" @click="confirming = false">ادامه ویرایش</BaseButton>
-        <BaseButton variant="danger" @click="discard">صرف‌نظر از تغییرات</BaseButton>
-      </div>
-    </BaseModal>
-    <BaseModal v-model="deleting" title="تأیید حذف">
-      <p>«{{ removing?.name }}» و روابط آن از بانک حذف شود؟</p>
-      <p v-if="failure" role="alert" class="mt-3 text-danger">{{ failure }}</p>
-      <div class="mt-5 flex justify-end gap-2">
-        <BaseButton variant="outline" @click="deleting = false">انصراف</BaseButton>
-        <BaseButton variant="danger" :disabled="busy" @click="remove">حذف از بانک</BaseButton>
-      </div>
-    </BaseModal>
+    <component :is="LegacyWbsExcel" v-if="LegacyWbsExcel" />
   </div>
 </template>

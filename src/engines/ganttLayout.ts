@@ -45,6 +45,10 @@ export function activityList(project: Project, plan: GanttPlan, wbs: MasterWbsIt
   const locate = locationLookup(project)
   return plan.tasks.map((task, i): Activity => {
     const place = locate(task.location, task.spaceName)
+    const { floorId, unitId, spaceId } = task.location
+    const location = task.catalogWbsCode
+      ? [floorId !== unitId && place.floor, unitId !== spaceId && place.unit, place.space].filter(Boolean).join(' · ')
+      : place.label
     const w = task.wbsItemId ? library.get(task.wbsItemId) : undefined
     const parent = w?.parentId ? library.get(w.parentId) : undefined
     return {
@@ -52,9 +56,9 @@ export function activityList(project: Project, plan: GanttPlan, wbs: MasterWbsIt
       task,
       timing: plan.schedule[i]!,
       space: place.space,
-      code: fa(w?.code ?? ''),
-      label: place.label + ' · ' + fa(task.name),
-      specialty: w?.kind === 'activity' ? w.specialty : 'دستی',
+      code: fa(task.catalogWbsCode ?? w?.code ?? ''),
+      label: location + ' · ' + fa(task.name),
+      specialty: w?.kind === 'activity' ? w.specialty : task.catalogWbsCode ? '' : 'دستی',
       discipline: parent?.kind === 'group' ? parent.discipline : '',
       changed: changes.has(task.id),
     }
@@ -97,6 +101,10 @@ export function visibleRows(
       (query && !searchKey(a.label + a.code + a.specialty + a.discipline).includes(query))
     )
       continue
+    if (project.setupMode === 'catalog_v2' && !project.floorGroups.length) {
+      visible.push(a)
+      continue
+    }
     const key = JSON.stringify([floorId, unitId])
     const rows = units.get(key) ?? []
     rows.push(a)
@@ -106,7 +114,7 @@ export function visibleRows(
     const groups = f.units
       .map((u) => {
         const key = JSON.stringify([f.id, u.id])
-        return { key, title: fa(u.label), tasks: units.get(key) ?? [] }
+        return { key, id: u.id, title: fa(u.label), tasks: units.get(key) ?? [] }
       })
       .filter((g) => g.tasks.length)
     if (!groups.length) continue
@@ -120,9 +128,11 @@ export function visibleRows(
     visible.push(floor)
     if (!floor.collapsed)
       for (const g of groups) {
-        const unit = group('unit:' + g.key, g.title, 'unit', g.tasks, collapsed)
-        visible.push(unit)
-        if (unit.collapsed) continue
+        if (project.setupMode !== 'catalog_v2' || g.id !== f.id) {
+          const unit = group('unit:' + g.key, g.title, 'unit', g.tasks, collapsed)
+          visible.push(unit)
+          if (unit.collapsed) continue
+        }
         // Manual tasks are stored after the BOQ. Place them in execution order within their unit.
         if (g.tasks.some((row) => row.task.source === 'manual'))
           g.tasks.sort((a, b) => a.timing.es - b.timing.es)
@@ -166,10 +176,10 @@ export function timeScale(
   if (compare)
     for (const t of project.baseline?.tasks ?? []) {
       const es = day(t.startDate) - origin,
-        ef = day(t.finishDate) - origin + 1
+        ef = t.durationDays ? day(t.finishDate) - origin + 1 : es
       baseline.set(t.taskId, { es, ef })
       first = Math.min(first, es)
-      last = Math.max(last, ef)
+      last = Math.max(last, ef, es + 1)
     }
   const span = last - first
   const pixels = Math.max(zoom === 'day' ? 42 : zoom === 'week' ? 22 : 5, (width - 40) / span)

@@ -216,7 +216,7 @@ function limitSiteCrews(tasks: readonly ProjectTask[], dependencies: TaskDepende
     ready.sort((a,b) => Math.max(a.start,a.timing.es) - Math.max(b.start,b.timing.es))
     const node = ready.shift()!
     const { task, timing } = node
-    let remaining = task.crews
+    let remaining = task.isMilestone ? 0 : task.crews
     slots.sort((a,b) => a.free - b.free)
     while (remaining > 0) {
       const slot = slots[0]!
@@ -230,7 +230,7 @@ function limitSiteCrews(tasks: readonly ProjectTask[], dependencies: TaskDepende
       if (!slot.count) slots.shift()
     }
     const finish = node.start + timing.durationDays
-    slots.push({id:task.id,free:finish,count:task.crews})
+    if (!task.isMilestone) slots.push({id:task.id,free:finish,count:task.crews})
     for (const edge of node.outgoing) {
       const next = nodes.get(edge.successorTaskId)!
       const bound = { FS:finish, SS:node.start, FF:finish-next.timing.durationDays }
@@ -257,9 +257,10 @@ export function calculateCPM({ tasks, dependencies }: Network) {
     if (!Number.isSafeInteger(task.crews) || task.crews < 1 || !Number.isSafeInteger(task.maxCrews) || task.crews > task.maxCrews) {
       throw new RangeError('Invalid crew capacity: ' + task.id)
     }
-    const durationDays = task.durationOverride ?? calculateDuration(task.volume.value, task.dailyRate, task.crews)
+    const durationDays = task.isMilestone ? 0 :
+      task.durationOverride ?? task.manualDurationDays ?? calculateDuration(task.volume.value, task.dailyRate ?? 0, task.crews)
     const es = task.startOffset ?? 0
-    if (!Number.isSafeInteger(durationDays) || durationDays < 1 || !Number.isSafeInteger(es) || es < 0)
+    if (!Number.isSafeInteger(durationDays) || (!task.isMilestone && durationDays < 1) || !Number.isSafeInteger(es) || es < 0)
       throw new RangeError('مدت یا فاصله از شروع پروژه معتبر نیست.')
     return { taskId: task.id, durationDays, es, ls: 0, incoming: 0,
       outgoing: [] as { to: number; offset: number }[] }
@@ -316,7 +317,7 @@ export function optimizeSchedule(network: Network, targetDays: number, siteLimit
     const changed = new Map<number, number>()
     schedule.tasks.forEach((timing, i) => {
       const task = tasks[i]!
-      if (timing.isCritical && !task.durationOverride && task.progressPercent < 100 && timing.durationDays > 1 && task.crews < task.maxCrews) {
+      if (timing.isCritical && !task.durationOverride && !task.manualDurationDays && task.progressPercent < 100 && timing.durationDays > 1 && task.crews < task.maxCrews) {
         changed.set(i, task.crews)
         task.crews = task.maxCrews
       }

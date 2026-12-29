@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mediaSrc } from '../../services/mediaUrl'
+import MediaImage from '../ui/MediaImage.vue'
 import { ref } from 'vue'
 import { Users, Image, ScanEye, Zap, ListChecks } from 'lucide-vue-next'
 import type { ReportRow } from '../../composables/useApprovalsVariance'
@@ -75,7 +75,7 @@ const columns = [
             aria-label="بزرگ‌نمایی تصویر"
             @click="photo = m"
           >
-            <img class="h-10 w-14 rounded object-cover" :src="mediaSrc(m.imageUrl)" :alt="m.caption" />
+            <MediaImage class="h-10 w-14 rounded object-cover" :src="m.imageUrl" :alt="m.caption" />
           </BaseButton>
         </div>
         <span v-else class="text-muted">تصویری پیوست نشده است.</span>
@@ -91,7 +91,7 @@ const columns = [
       title="مستند تصویری کارگاه"
       @update:model-value="photo = undefined"
     >
-      <img class="w-full rounded-lg" :src="mediaSrc(photo.imageUrl)" :alt="photo.caption" />
+      <MediaImage class="w-full rounded-lg" :src="photo.imageUrl" :alt="photo.caption" />
       <p class="mt-2">{{ photo.caption }}</p>
     </BaseModal>
   </BaseCard>

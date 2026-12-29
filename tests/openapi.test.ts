@@ -173,6 +173,7 @@ describe('OpenAPI 3.1 contract', () => {
       'requestPasswordReset',
       'parseWbs',
       'exportBoq',
+      'exportCatalogBoq', 'previewCatalogSetup', 'previewCatalogBoq',
       'parseBoq',
       'previewOptimization',
       'checkConsumption',
@@ -182,6 +183,7 @@ describe('OpenAPI 3.1 contract', () => {
       'importSnapshot',
     ]
     const versioned = [
+      'saveCatalogSetup', 'publishCatalogSetup', 'updateCatalogGate',
       'importWbs',
       'parseBoq',
       'createProject',
@@ -281,8 +283,8 @@ describe('OpenAPI 3.1 contract', () => {
       $ref: '#/components/schemas/ApiError',
     })
     for (const op of operations) {
-      const binary = ['exportWbs', 'exportBoq', 'exportStatementsExcel'].includes(op.operationId)
-      const multipart = ['parseWbs', 'parseBoq', 'uploadMedia'].includes(op.operationId)
+      const binary = ['exportWbs', 'exportBoq', 'exportStatementsExcel', 'exportCatalogBoq'].includes(op.operationId)
+      const multipart = ['parseWbs', 'parseBoq', 'uploadMedia', 'previewCatalogBoq'].includes(op.operationId)
       if (multipart || op.requestBody)
         expect(
           op.requestBody?.content[multipart ? 'multipart/form-data' : 'application/json'],
@@ -291,7 +293,7 @@ describe('OpenAPI 3.1 contract', () => {
       if (op.responses['204']) expect(op.responses['204']).not.toHaveProperty('content')
       else
         expect(
-          response.parse(op.responses['200']).content?.[binary ? xlsx : 'application/json'],
+          response.parse(op.responses[op.operationId === 'createCatalogProject' ? '201' : '200']).content?.[binary ? xlsx : 'application/json'],
           op.operationId,
         ).toBeDefined()
       for (const code of ['400', '401', '403', '404', '409', '422', '429', '5XX'])

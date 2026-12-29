@@ -79,7 +79,7 @@ export function extraActivities(ctx: Pick<ReportContext, 'tasks' | 'places'>, lo
   if (place.activities) return place.activities
   // Earlier API responses only carry scheduled activities.
   return ctx.tasks.flatMap(({ task, trade }) =>
-    task.source === 'wbs' && samePlace(task.location, location)
+    task.source === 'wbs' && task.wbsItemId && samePlace(task.location, location)
       ? [{ id: task.wbsItemId, name: task.name, specialty: trade, unit: task.volume.unit }]
       : [],
   )

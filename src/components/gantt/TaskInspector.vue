@@ -6,7 +6,7 @@ import type { GanttChange, TaskLink } from '../../engines/gantt'
 import { newTaskId, touchesTask } from '../../engines/gantt'
 import { floorLabel, projectFloors, type Activity } from '../../engines/ganttLayout'
 import { spaceLabel } from '../../engines/boq'
-import { fa } from '../../utils/persian'
+import { fa, faQuantity } from '../../utils/persian'
 import { useAuth } from '../../stores/auth'
 import BaseDrawer from '../ui/BaseDrawer.vue'
 import BaseButton from '../ui/BaseButton.vue'
@@ -16,6 +16,7 @@ import BaseNumber from '../ui/BaseNumber.vue'
 import BaseToggle from '../ui/BaseToggle.vue'
 import StatusBadge from '../ui/StatusBadge.vue'
 import DependencyEditor from './DependencyEditor.vue'
+import GateChecklist from './GateChecklist.vue'
 
 const props = defineProps<{
   project: Project
@@ -57,7 +58,7 @@ const spaceId = ref(spaces.value[0]?.value ?? '')
 watch(units, () => (unitId.value = units.value[0]?.id ?? ''))
 watch(spaces, () => (spaceId.value = spaces.value[0]?.value ?? ''))
 const links = ref<TaskLink[]>(
-  props.dependencies.filter((d) => d.source !== 'capacity' && touchesTask(d, id)).map((d) => ({ ...d })),
+  props.dependencies.filter((d) => d.source !== 'capacity' && touchesTask(d, id)).map(({ source: _, ...d }) => d),
 )
 const valid = computed(
   () =>
@@ -100,10 +101,20 @@ function save() {
           <StatusBadge v-if="item.timing.isCritical" variant="danger">مسیر بحرانی</StatusBadge>
           <StatusBadge>{{ fa(item.timing.startDate) }} تا {{ fa(item.timing.finishDate) }}</StatusBadge>
           <StatusBadge>{{ fa(item.timing.durationDays) }} روز کاری</StatusBadge>
-          <StatusBadge v-if="!manual"
-            >{{ fa(item.task.volume.value) }} {{ item.task.volume.unit }}</StatusBadge
-          >
+          <StatusBadge v-if="item.task.isMilestone" variant="gold">نقطه عطف</StatusBadge>
+          <StatusBadge v-else-if="!manual">
+            {{ faQuantity(item.task.volume.exactValue ?? item.task.volume.value, item.task.volume.unit) }}
+          </StatusBadge>
+          <StatusBadge v-if="item.task.catalogWbsCode" dir="ltr">{{ item.code }}</StatusBadge>
+          <StatusBadge v-if="item.task.durationMode === 'rate_based' && item.task.dailyRate">
+            راندمان {{ faQuantity(item.task.dailyRate, item.task.volume.unit) }} در روز
+          </StatusBadge>
         </div>
+        <GateChecklist
+          v-if="item.task.catalogWbsCode && auth.can('projects.read')"
+          :task-id="id"
+          :locked="locked"
+        />
       </template>
       <template v-else>
         <BaseInput v-model="name" label="عنوان فعالیت دستی" required />
@@ -114,7 +125,7 @@ function save() {
         <BaseSelect v-model="spaceId" label="فضا" :options="spaces" />
       </template>
       <div class="grid grid-cols-2 gap-3 text-xs">
-        <div>
+        <div v-if="!task?.isMilestone">
           تعداد اکیپ (حداکثر {{ fa(limit) }})<BaseNumber
             v-model="crews"
             label="تعداد اکیپ"
@@ -131,7 +142,7 @@ function save() {
           />
         </div>
       </div>
-      <BaseToggle v-if="!manual" v-model="fixed" :disabled="!editable">تعیین دستی مدت فعالیت</BaseToggle>
+      <BaseToggle v-if="!manual && !task?.isMilestone" v-model="fixed" :disabled="!editable">تعیین دستی مدت فعالیت</BaseToggle>
       <div v-if="fixed" class="text-xs">
         مدت ثابت (روز کاری)<BaseNumber v-model="duration" label="مدت ثابت" integer :disabled="!editable" />
       </div>

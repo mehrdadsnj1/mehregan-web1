@@ -3,6 +3,9 @@ import type { ServiceAdapter } from './contract'
 import * as mock from './mock'
 import { http } from './api'
 
+import { apiCatalog } from './api/catalog'
+import { mockCatalog } from './mock/catalog'
+
 const adapter: ServiceAdapter = isApi ? http : mock
 export const {
   login,
@@ -64,3 +67,5 @@ export const {
   exportStatementsExcel,
   openDashboard,
 } = adapter
+
+export const catalog: typeof apiCatalog = isApi ? apiCatalog : mockCatalog

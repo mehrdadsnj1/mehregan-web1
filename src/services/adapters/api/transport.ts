@@ -61,6 +61,10 @@ const versioned = new Set<Command>([
   'importWbs',
 ])
 
+export async function invalidateApi(scope = ['mehregan']) {
+  await Promise.all([...caches].map((cache) => cache.invalidateQueries({ queryKey: scope })))
+}
+
 export async function send<T = void>(
   operation: Command,
   params: Params,
@@ -79,7 +83,7 @@ export async function send<T = void>(
   if (write && operation !== 'changePassword') {
     // Successful HTTP commands must update this tab even if event delivery is delayed.
     const scope = operation === 'updatePresence' ? ['mehregan', 'presence'] : ['mehregan']
-    await Promise.all([...caches].map((cache) => cache.invalidateQueries({ queryKey: scope })))
+    await invalidateApi(scope)
   }
   return fromWire<T>(value)
 }

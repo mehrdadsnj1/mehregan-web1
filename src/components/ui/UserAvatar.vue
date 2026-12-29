@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mediaSrc } from '../../services/mediaUrl'
+import MediaImage from './MediaImage.vue'
 import { computed } from 'vue'
 import type { User } from '../../types/rbac'
 import type { PresenceStatus } from '../../types/profile'
@@ -22,9 +22,9 @@ const colors = { online: 'bg-success', busy: 'bg-warning', offline: 'bg-stone-40
     class="relative inline-grid shrink-0 place-items-center rounded-full bg-[#E1E9DD] font-bold text-primary ring-2 ring-white"
     :style="{ width: size + 'px', height: size + 'px', fontSize: Math.round(size * 0.35) + 'px' }"
   >
-    <img
+    <MediaImage
       v-if="user?.avatarUrl"
-      :src="mediaSrc(user.avatarUrl)"
+      :src="user.avatarUrl"
       :alt="user.fullName"
       class="absolute inset-0 size-full rounded-full object-cover"
     />

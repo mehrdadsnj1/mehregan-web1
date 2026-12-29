@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Activity } from '../../engines/ganttLayout'
-import { fa } from '../../utils/persian'
+import { fa, faQuantity } from '../../utils/persian'
 defineProps<{ item: Activity; x: number; y: number }>()
 </script>
 <template>
@@ -12,6 +12,11 @@ defineProps<{ item: Activity; x: number; y: number }>()
       :style="{ insetInlineStart: x + 'px', insetBlockStart: y + 'px' }"
     >
       <strong>{{ item.label }}</strong>
+      <p v-if="item.task.isMilestone">نقطه عطف · ۰ روز</p>
+      <p v-else-if="item.task.catalogWbsCode">
+        {{ faQuantity(item.task.volume.exactValue ?? item.task.volume.value, item.task.volume.unit) }}
+        · {{ fa(item.timing.durationDays) }} روز
+      </p>
       <p>
         {{ fa(item.timing.startDate) }} تا {{ fa(item.timing.finishDate) }} ·
         {{ fa(item.task.progressPercent) }}٪

@@ -53,17 +53,13 @@ export type MasterWbsItem = {
 
 export const disciplines = ['سازه', 'سفت‌کاری', 'نازک‌کاری', 'تأسیسات'] as const
 export const spaceTypes = ['کل واحد', 'اتاق‌خواب', 'سرویس و حمام', 'پذیرایی', 'مشاعات'] as const
-export const units = [
-  'مترمربع',
-  'مترمکعب',
-  'مترطول',
-  'عدد',
-  'کیلوگرم',
-  'تن',
-  'دستگاه',
-  'ست',
-  'مقطوع',
+export const catalogUnits = [
+  'مترمربع', 'مجموعه', 'مترطول', 'عدد', 'دستگاه', 'کیلوگرم', 'مترمکعب',
+  'مورد', 'نوبت', 'نقطه عطف', 'روز', 'لیتر', 'واحد', 'ماه',
 ] as const
+export type CatalogUnit = (typeof catalogUnits)[number]
+// Existing libraries may also use these legacy units.
+export const units = [...catalogUnits, 'تن', 'ست', 'مقطوع'] as const
 export type Discipline = (typeof disciplines)[number]
 export type SpaceType = (typeof spaceTypes)[number]
 export type WbsActivity = Extract<MasterWbsItem, { kind: 'activity' }>

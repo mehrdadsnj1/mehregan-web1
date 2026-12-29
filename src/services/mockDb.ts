@@ -23,6 +23,7 @@ const key = 'mehregan.demo.v1'
 export type Database = DemoData & {
   snapshots: Snapshot[]
   setupVersion: number
+  catalog?: Record<string, import('../types/catalog').CatalogWorkspace>
   setupReplays?: { scope: string; fingerprint: string; projectId: string }[]
 }
 function fresh(): Database {
@@ -115,7 +116,7 @@ export function subscribe(listener: Listener) {
 function publish(next: Database) {
   const keys = (Object.keys(next) as (keyof Database)[]).filter(
     (k): k is keyof DemoData =>
-      k !== 'snapshots' && k !== 'setupVersion' && k !== 'setupReplays' && JSON.stringify(state[k]) !== JSON.stringify(next[k]),
+      k !== 'snapshots' && k !== 'setupVersion' && k !== 'setupReplays' && k !== 'catalog' && JSON.stringify(state[k]) !== JSON.stringify(next[k]),
   )
   state = next
   for (const listener of subscribers) listener(next, keys)

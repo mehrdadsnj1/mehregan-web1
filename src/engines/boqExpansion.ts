@@ -191,7 +191,7 @@ export function assertProtectedMatrix(project: Project, context: Protection) {
     const typeId = units.get(JSON.stringify([floorId, unitId]))
     const space = spaces.get(JSON.stringify([typeId, spaceId]))
     if (!space) throw missingSpace()
-    if (task.source === 'manual') continue
+    if (task.source === 'manual' || !task.wbsItemId) continue
     const key = executionKey({ ...task.location, wbsItemId: task.wbsItemId })
     if (!space.wbsItemIds.includes(task.wbsItemId) || !quantities.get(key))
       throw conflict(
