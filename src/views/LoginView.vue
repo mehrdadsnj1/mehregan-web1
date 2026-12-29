@@ -74,8 +74,13 @@ async function handleDevQuickLogin(payload: { username: string; password: string
     <ArchitecturalBackground />
 
     <div
-      class="relative z-10 flex w-full max-w-[420px] flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-[0_12px_36px_rgba(30,45,32,0.08)] sm:p-8"
+      class="relative z-10 flex w-full max-w-[432px] flex-col gap-5 overflow-hidden rounded-3xl border border-border bg-card/95 p-6 shadow-[0_24px_60px_-14px_rgba(30,45,32,0.16),0_10px_28px_-8px_rgba(184,150,88,0.14)] ring-1 ring-border/60 sm:p-8"
     >
+      <div
+        aria-hidden="true"
+        class="absolute inset-x-0 top-0 h-1 bg-gradient-to-l from-primary via-accent to-primary/60"
+      />
+
       <!-- Brand -->
       <div class="flex flex-col items-center gap-1.5">
         <img :src="logoSrc" alt="مهرگان پارس" class="h-24 w-auto object-contain" />
@@ -100,7 +105,7 @@ async function handleDevQuickLogin(payload: { username: string; password: string
         <div
           v-if="succeeded"
           role="status"
-          class="flex items-center gap-2 rounded-md border border-success/20 bg-success/10 p-3 text-sm font-medium text-success"
+          class="flex items-center gap-2 rounded-2xl border border-success/20 bg-success/10 p-3 text-sm font-medium text-success shadow-sm"
         >
           <CheckCircle2 :size="18" class="shrink-0" aria-hidden="true" />
           <span>ورود با موفقیت انجام شد.</span>
@@ -108,7 +113,7 @@ async function handleDevQuickLogin(payload: { username: string; password: string
         <div
           v-else-if="error"
           role="alert"
-          class="flex items-center gap-2 rounded-md border border-danger/20 bg-danger/10 p-3 text-sm font-medium text-danger"
+          class="flex items-center gap-2 rounded-2xl border border-danger/20 bg-danger/10 p-3 text-sm font-medium text-danger shadow-sm"
         >
           <AlertCircle :size="18" class="shrink-0" aria-hidden="true" />
           <span>{{ error }}</span>
@@ -121,7 +126,7 @@ async function handleDevQuickLogin(payload: { username: string; password: string
             <div class="relative">
               <User
                 :size="18"
-                class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted"
+                class="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-muted"
                 aria-hidden="true"
               />
               <input
@@ -131,7 +136,7 @@ async function handleDevQuickLogin(payload: { username: string; password: string
                 dir="ltr"
                 autocomplete="username"
                 placeholder="admin"
-                class="w-full rounded-md border border-border bg-canvas py-2.5 pe-10 ps-3 text-end text-sm text-ink tabular-nums placeholder:text-muted focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                class="w-full rounded-2xl border border-border bg-canvas/90 py-2.5 pe-10 ps-3.5 text-end text-sm text-ink tabular-nums shadow-[0_2px_8px_rgba(30,45,32,0.04)] transition-all duration-200 placeholder:text-muted focus:border-primary focus:bg-card focus:outline-none focus:shadow-[0_6px_18px_rgba(72,104,77,0.12)] focus-visible:ring-2 focus-visible:ring-primary/30"
               />
             </div>
           </div>
@@ -141,7 +146,7 @@ async function handleDevQuickLogin(payload: { username: string; password: string
               <label for="login-password" class="text-sm font-medium text-ink">رمز عبور</label>
               <button
                 type="button"
-                class="rounded text-xs font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                class="rounded-lg px-1 text-xs font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 @click="forgotOpen = true"
               >
                 فراموشی رمز عبور؟
@@ -150,7 +155,7 @@ async function handleDevQuickLogin(payload: { username: string; password: string
             <div class="relative">
               <Lock
                 :size="18"
-                class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted"
+                class="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-muted"
                 aria-hidden="true"
               />
               <input
@@ -160,14 +165,14 @@ async function handleDevQuickLogin(payload: { username: string; password: string
                 dir="ltr"
                 autocomplete="current-password"
                 placeholder="••••••••"
-                class="w-full rounded-md border border-border bg-canvas py-2.5 pe-10 ps-10 text-end text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                class="w-full rounded-2xl border border-border bg-canvas/90 py-2.5 pe-10 ps-11 text-end text-sm text-ink shadow-[0_2px_8px_rgba(30,45,32,0.04)] transition-all duration-200 placeholder:text-muted focus:border-primary focus:bg-card focus:outline-none focus:shadow-[0_6px_18px_rgba(72,104,77,0.12)] focus-visible:ring-2 focus-visible:ring-primary/30"
               />
               <button
                 id="toggle-password"
                 type="button"
                 aria-label="نمایش یا مخفی کردن رمز عبور"
                 :aria-pressed="showPassword"
-                class="absolute end-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded text-muted hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                class="absolute end-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-xl text-muted transition-colors hover:bg-surface/60 hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 @click="showPassword = !showPassword"
               >
                 <EyeOff v-if="showPassword" :size="18" aria-hidden="true" />
@@ -180,7 +185,7 @@ async function handleDevQuickLogin(payload: { username: string; password: string
             <input
               v-model="remember"
               type="checkbox"
-              class="h-4 w-4 rounded border-border accent-primary focus:ring-primary"
+              class="h-4 w-4 rounded-md border-border accent-primary focus:ring-primary"
             />
             <span class="text-sm text-ink">مرا به خاطر بسپار</span>
           </label>
@@ -189,7 +194,7 @@ async function handleDevQuickLogin(payload: { username: string; password: string
             id="btn-submit-login"
             type="submit"
             :disabled="pending"
-            class="mt-1 flex min-h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            class="mt-1 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-2.5 text-sm font-medium text-white shadow-[0_12px_24px_-6px_rgba(72,104,77,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_28px_-6px_rgba(72,104,77,0.55)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary active:translate-y-0"
           >
             <LogIn :size="19" aria-hidden="true" />
             <span>{{ pending ? 'در حال بررسی...' : 'ورود به سامانه' }}</span>
@@ -206,9 +211,9 @@ async function handleDevQuickLogin(payload: { username: string; password: string
     </div>
 
     <p
-      class="relative z-10 mt-6 rounded-full border border-border bg-card/90 px-3 py-1 text-xs text-ink tabular-nums"
+      class="relative z-10 mt-6 rounded-full border border-border bg-card/90 px-4 py-1.5 text-xs text-ink shadow-[0_8px_20px_rgba(30,45,32,0.08)] tabular-nums"
     >
-      سامانه کنترل پروژه مهرگان • ۱۴۰۵
+      سامانه کنترل پروژه مهرگان پارس • ۱۴۰۵
     </p>
 
     <PasswordResetModal v-model="forgotOpen" :identity="identity" />

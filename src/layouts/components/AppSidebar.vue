@@ -39,10 +39,10 @@ function toggle() {
     :class="[small ? 'w-[76px]' : 'w-[260px]', ui.mobileOpen ? 'flex' : 'hidden']"
   >
     <div class="flex h-[68px] shrink-0 items-center justify-between border-b px-4">
-      <div v-if="!small" class="flex items-center gap-3">
-        <img :src="logoSrc" width="36" height="36" alt="مهرگان" class="h-9 w-9 shrink-0 object-contain" />
-        <div>
-          <strong class="text-xl text-primary">مهرگان</strong>
+      <div v-if="!small" class="flex min-w-0 items-center gap-3">
+        <img :src="logoSrc" width="36" height="36" alt="مهرگان پارس" class="h-9 w-9 shrink-0 object-contain" />
+        <div class="min-w-0">
+          <strong class="block whitespace-nowrap text-lg font-bold leading-tight text-primary">مهرگان پارس</strong>
           <p class="text-[11px] text-muted">سامانه مدیریت پروژه</p>
         </div>
       </div>

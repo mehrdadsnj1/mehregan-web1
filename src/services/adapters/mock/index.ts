@@ -25,7 +25,7 @@ export { createSnapshot, listSnapshots, exportSnapshot, importSnapshot, restoreS
 export { saveWbsItem, deleteWbsItem } from '../../wbs'
 export { exportWbs } from '../../wbsExcel'
 export { exportBoq } from '../../boqExcel'
-export { openSetup, publishProject } from '../../projects'
+export { openSetup, publishProject, deleteProject } from '../../projects'
 export {
   openGantt,
   saveGantt,

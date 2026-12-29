@@ -18,6 +18,7 @@ export const routes = {
   updateAssignments: ['put', '/projects/{projectId}/members/{userId}'],
   setModuleEnabled: ['put', '/modules/{moduleId}'],
   projects: ['get', '/projects'],
+  deleteProject: ['delete', '/projects/{projectId}'],
   roles: ['get', '/roles'],
   members: ['get', '/members'],
   users: ['get', '/users'],

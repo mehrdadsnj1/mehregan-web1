@@ -38,6 +38,7 @@ export const {
   exportBoq,
   openSetup,
   publishProject,
+  deleteProject,
   openGantt,
   saveGantt,
   publishSchedule,

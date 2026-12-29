@@ -1491,6 +1491,25 @@ paths:
           $ref: "#/components/responses/Failure"
         5XX:
           $ref: "#/components/responses/Failure"
+  /projects/{projectId}:
+    delete:
+      operationId: deleteProject
+      description: Permanently deletes a project and all its dependent records. Restricted to systemAdmin members. Refuses to delete the last remaining project.
+      tags:
+        - Projects and scheduling
+      parameters:
+        - $ref: "#/components/parameters/projectId"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Failure"
+        "403":
+          $ref: "#/components/responses/Failure"
+        "404":
+          $ref: "#/components/responses/Failure"
+        "409":
+          $ref: "#/components/responses/Failure"
   /projects/{projectId}/setup:
     get:
       operationId: openSetup

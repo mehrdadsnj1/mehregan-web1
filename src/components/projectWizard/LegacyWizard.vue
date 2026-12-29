@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { demoSwitcherEnabled } from '../../demoSwitcher'
-import { ArrowLeft, ArrowRight, Building2, Check, Layers3, Plus } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, Building2, Check, Layers3, Plus, Trash2 } from 'lucide-vue-next'
 import { useProjectWizard } from '../../composables/useProjectWizard'
+import { useProject } from '../../stores/project'
 import { fa } from '../../utils/persian'
 import BaseButton from '../../components/ui/BaseButton.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
@@ -10,7 +12,10 @@ import ProjectIdentityStep from './ProjectIdentityStep.vue'
 import BoqStep from './BoqStep.vue'
 import ExecutionStep from './ExecutionStep.vue'
 import SchedulePreviewStep from './SchedulePreviewStep.vue'
+import DeleteProjectModal from './DeleteProjectModal.vue'
 
+const confirmDelete = ref(false)
+const project = useProject()
 defineEmits<{ create: [] }>()
 const wizard = useProjectWizard()
 const {
@@ -49,6 +54,15 @@ const {
         <StatusBadge v-else-if="dirty" variant="gold">پیش‌نویس ذخیره‌نشده</StatusBadge>
       </div>
       <div class="flex flex-wrap items-center gap-1 rounded-lg border bg-card p-1">
+        <BaseButton
+          v-if="!create && draft.id && auth.role === 'systemAdmin'"
+          variant="danger"
+          :disabled="busy || (project.projects?.length ?? 0) <= 1"
+          data-testid="delete-project-button"
+          @click="confirmDelete = true"
+        >
+          <Trash2 :size="16" />حذف پروژه</BaseButton
+        >
         <BaseButton
           :variant="create ? 'ghost' : 'primary'"
           :aria-pressed="!create"
@@ -109,5 +123,11 @@ const {
         </div>
       </div>
     </footer>
+    <DeleteProjectModal
+      v-if="!create && draft.id && auth.role === 'systemAdmin'"
+      v-model="confirmDelete"
+      :project-id="draft.id"
+      :project-name="draft.name"
+    />
   </div>
 </template>

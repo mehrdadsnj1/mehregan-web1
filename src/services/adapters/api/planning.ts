@@ -61,6 +61,9 @@ export const planning = {
     const operation = create ? 'createProject' : 'publishProject'
     return send<string>(operation, { projectId }, projectInput(input), version, idempotencyKey)
   },
+  deleteProject(_actor, projectId) {
+    return send<void>('deleteProject', { projectId })
+  },
   async exportBoq(project, _wbs, { projectId }) {
     const path = pathFor('exportBoq', { projectId })
     const blob = await apiClient.post<Blob>(path, toWire(projectInput(project)), { responseType: 'blob' })

@@ -121,3 +121,26 @@ export async function publishProject(
     return project.id
   })
 }
+
+export function deleteProject(actor: Actor, projectId: string) {
+  return transaction((db) => {
+    if (actor.role !== 'systemAdmin') throw new Error('حذف پروژه فقط برای مدیر سامانه مجاز است.')
+    const isMember = db.members.some(
+      (m) => m.projectId === projectId && m.userId === actor.userId && m.roleIds.includes('systemAdmin'),
+    )
+    if (!isMember) throw new Error('حذف پروژه فقط برای مدیر سامانه عضو پروژه مجاز است.')
+    if (db.projects.length <= 1) throw new Error('امکان حذف آخرین پروژه سامانه وجود ندارد.')
+    const idx = db.projects.findIndex((p) => p.id === projectId)
+    if (idx === -1) throw new Error('پروژه یافت نشد.')
+    db.projects.splice(idx, 1)
+    db.members = db.members.filter((m) => m.projectId !== projectId)
+    db.presence = db.presence.filter((p) => p.projectId !== projectId)
+    db.items = db.items.filter((i) => i.projectId !== projectId)
+    const taskIds = new Set(db.tasks.filter((t) => t.projectId === projectId).map((t) => t.id))
+    db.tasks = db.tasks.filter((t) => t.projectId !== projectId)
+    db.schedule = db.schedule.filter((s) => !taskIds.has(s.taskId))
+    db.dependencies = db.dependencies.filter(
+      (d) => !taskIds.has(d.predecessorTaskId) && !taskIds.has(d.successorTaskId),
+    )
+  })
+}

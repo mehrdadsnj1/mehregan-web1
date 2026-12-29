@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight, Building2, Check, Layers3, Plus, Save } from 'lucide-vue-next'
+import { ref } from 'vue'
+import { ArrowLeft, ArrowRight, Building2, Check, Layers3, Plus, Save, Trash2 } from 'lucide-vue-next'
 import { demoSwitcherEnabled } from '../../demoSwitcher'
 import { useCatalogWizard } from '../../composables/useCatalogWizard'
 import { fa } from '../../utils/persian'
@@ -11,6 +12,7 @@ import CatalogSelectionStep from './CatalogSelectionStep.vue'
 import CatalogBoqStep from './CatalogBoqStep.vue'
 import CatalogExecutionStep from './CatalogExecutionStep.vue'
 import CatalogPreviewStep from './CatalogPreviewStep.vue'
+import DeleteProjectModal from './DeleteProjectModal.vue'
 
 const props = defineProps<{ projectId: string; initialStep: number }>()
 const emit = defineEmits<{ switch: [fresh: boolean]; created: [id: string] }>()
@@ -35,6 +37,7 @@ const {
   publish,
 } = wizard
 
+const confirmDelete = ref(false)
 const steps = [
   'مشخصات پروژه، طبقات و تیپ واحدها',
   'فعالیت‌ها و قفل راندمان',
@@ -57,6 +60,15 @@ const steps = [
         <StatusBadge v-else-if="dirty" variant="gold">پیش‌نویس ذخیره‌نشده</StatusBadge>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        <BaseButton
+          v-if="projectId && auth.role === 'systemAdmin'"
+          variant="danger"
+          :disabled="busy || (project.projects?.length ?? 0) <= 1"
+          data-testid="delete-project-button"
+          @click="confirmDelete = true"
+        >
+          <Trash2 :size="16" />حذف پروژه
+        </BaseButton>
         <BaseButton
           v-if="projectId && auth.can('projects.create')"
           :disabled="busy"
@@ -142,5 +154,11 @@ const steps = [
         </div>
       </footer>
     </template>
+    <DeleteProjectModal
+      v-if="projectId && auth.role === 'systemAdmin'"
+      v-model="confirmDelete"
+      :project-id="projectId"
+      :project-name="workspace?.name || ''"
+    />
   </div>
 </template>
