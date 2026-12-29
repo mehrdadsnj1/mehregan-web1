@@ -1,10 +1,10 @@
 import { useRoute } from 'vue-router'
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useAuth } from '../stores/auth'
 import { useProject } from '../stores/project'
 import { useDomain } from '../services'
 import { directory, connectActivity as connectMockActivity } from '../services/profile'
-import { connectApiActivity } from '../services/realtime'
+import { connectApiActivity, type ActivityConnection } from '../services/realtime'
 import { isApi } from '../services/config'
 const connectActivity = isApi ? connectApiActivity : connectMockActivity
 export function useProjectPresence() {
@@ -33,6 +33,13 @@ export function useLiveActivity() {
   const project = useProject(),
     route = useRoute(),
     { self } = useProjectPresence()
+  let active: { projectId: string; user: string; stop: ActivityConnection } | undefined
+
+  function disconnect() {
+    active?.stop()
+    active = undefined
+  }
+
   onMounted(() => {
     watch(
       [
@@ -40,19 +47,32 @@ export function useLiveActivity() {
         () => (self.value?.status === 'online' ? self.value.user.id : ''),
         () => route.meta.title,
       ],
-      ([id, user, title], _, cleanup) => {
-        project.activity.clear()
-        if (!id) return
+      ([id, user, title]) => {
         const name = String(title ?? '')
+        if (!id) {
+          disconnect()
+          project.activity.clear()
+          return
+        }
+        if (active && active.projectId === id && active.stop.update) {
+          if (active.user && active.user !== user) project.activity.delete(active.user)
+          if (user) project.activity.set(user, name)
+          active.user = user
+          active.stop.update(user, name)
+          return
+        }
+        disconnect()
+        project.activity.clear()
         if (user) project.activity.set(user, name)
         const stop = connectActivity(id, user, name, (uid, label) => {
-          if (uid === user) return
+          if (uid === (active?.user ?? user)) return
           if (label) project.activity.set(uid, label)
           else project.activity.delete(uid)
         })
-        if (stop) cleanup(stop)
+        if (stop) active = { projectId: id, user, stop }
       },
       { immediate: true },
     )
   })
+  onUnmounted(disconnect)
 }

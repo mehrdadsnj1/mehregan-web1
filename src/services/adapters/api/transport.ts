@@ -2,6 +2,7 @@ import { uuid } from '../../../utils/crypto'
 import type { QueryClient } from '@tanstack/vue-query'
 import type { DemoData } from '../../seedData'
 import { apiClient } from '../../apiClient'
+import { noteLocalInvalidation } from '../../realtime'
 import { routes } from './routes'
 import { fromWire, toWire } from './wire'
 
@@ -62,6 +63,7 @@ const versioned = new Set<Command>([
 ])
 
 export async function invalidateApi(scope = ['mehregan']) {
+  noteLocalInvalidation()
   await Promise.all([...caches].map((cache) => cache.invalidateQueries({ queryKey: scope })))
 }
 

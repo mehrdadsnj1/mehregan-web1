@@ -1,7 +1,12 @@
 import { QueryClient } from '@tanstack/vue-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ApiError, apiClient } from '../src/services/apiClient'
-import { connectApiActivity, disconnectRealtime, setupRealtime } from '../src/services/realtime'
+import {
+  connectApiActivity,
+  disconnectRealtime,
+  noteLocalInvalidation,
+  setupRealtime,
+} from '../src/services/realtime'
 
 const config = vi.hoisted(() => ({ wsUrl: '', apiBaseUrl: 'https://api.test' }))
 vi.mock('../src/services/config', () => config)
@@ -172,4 +177,34 @@ it.each([
   config.apiBaseUrl = base
   connectApiActivity('p', 'self', 'پروژه', receive)
   expect(sockets[0]?.url).toBe(expected)
+})
+
+it('does not abort in-flight queries on ready/local echoes and reuses the open socket for activity updates', () => {
+  const invalidateSpy = vi.spyOn(cache, 'invalidateQueries')
+  const stop = connectApiActivity('p', 'self', 'پروژه', receive)
+  const ws = sockets[0]!
+  ws.onopen!()
+  ws.message({ type: 'ready', projectId: 'p', activities: [] })
+  expect(invalidateSpy).toHaveBeenLastCalledWith(expect.any(Object), { cancelRefetch: false })
+
+  invalidateSpy.mockClear()
+  stop.update?.('self', 'گانت')
+  expect(sockets).toHaveLength(1)
+  expect(JSON.parse(ws.send.mock.calls[1]![0])).toEqual({
+    type: 'subscribe',
+    accessToken: 'access',
+    projectId: 'p',
+    activity: 'گانت',
+  })
+  ws.message({ type: 'ready', projectId: 'p', activities: [] })
+  expect(invalidateSpy).not.toHaveBeenCalled()
+
+  noteLocalInvalidation()
+  ws.message({ type: 'invalidate', projectId: 'p', keys: ['users', 'presence'] })
+  expect(invalidateSpy).toHaveBeenLastCalledWith(expect.any(Object), { cancelRefetch: false })
+
+  vi.advanceTimersByTime(1500)
+  ws.message({ type: 'invalidate', projectId: 'p', keys: ['users', 'presence'] })
+  expect(invalidateSpy).toHaveBeenLastCalledWith(expect.any(Object), { cancelRefetch: true })
+  stop()
 })

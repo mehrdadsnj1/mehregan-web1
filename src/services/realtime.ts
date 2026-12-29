@@ -14,6 +14,11 @@ type Activity = { userId: string; activity: string }
 type Snapshot = { activities: Activity[]; revision: string }
 const caches = new Set<QueryClient>()
 const connections = new Set<() => void>()
+let lastLocalInvalidation = 0
+
+export function noteLocalInvalidation() {
+  lastLocalInvalidation = Date.now()
+}
 
 export function disconnectRealtime() {
   for (const stop of connections) stop()
@@ -27,16 +32,19 @@ export function setupRealtime(cache: QueryClient) {
   }
 }
 
-function invalidate(projectId: string, keys?: string[]) {
+function invalidate(projectId: string, keys?: string[], cancelRefetch = true) {
   for (const cache of caches) {
-    void cache.invalidateQueries({
-      queryKey: ['mehregan'],
-      predicate: ({ queryKey: [, domain, scope] }) => {
-        if (keys && !keys.includes(String(domain))) return false
-        if (scope && typeof scope === 'object' && 'projectId' in scope) return scope.projectId === projectId
-        return true
+    void cache.invalidateQueries(
+      {
+        queryKey: ['mehregan'],
+        predicate: ({ queryKey: [, domain, scope] }) => {
+          if (keys && !keys.includes(String(domain))) return false
+          if (scope && typeof scope === 'object' && 'projectId' in scope) return scope.projectId === projectId
+          return true
+        },
       },
-    })
+      { cancelRefetch },
+    )
   }
 }
 
@@ -56,16 +64,21 @@ function isList(rows: unknown): rows is Activity[] {
   return Array.isArray(rows) && rows.every(isActivity)
 }
 
+export type ActivityConnection = (() => void) & {
+  update?: (userId: string, title: string) => void
+}
+
 export function connectApiActivity(
   projectId: string,
   userId: string,
   title: string,
   receive: (id: string, name: string) => void,
-) {
+): ActivityConnection {
   const wsUrl = override || eventsUrl(apiBaseUrl)
-  const activity = userId ? title : ''
+  let activity = userId ? title : ''
   const peers = new Set<string>()
   let socket: WebSocket | undefined
+  let opened = false
   let polling: AbortController | undefined
   let revision: string | undefined
   let retry = 1000
@@ -105,7 +118,14 @@ export function connectApiActivity(
     stopPolling()
     const previous = socket
     socket = undefined
+    opened = false
     closeSocket(previous)
+  }
+
+  function sendSubscribe(ws: WebSocket) {
+    const accessToken = apiClient.getAccessToken()
+    if (!accessToken) return stop()
+    ws.send(JSON.stringify({ type: 'subscribe', projectId, accessToken, activity }))
   }
 
   async function poll(signal: AbortSignal) {
@@ -118,7 +138,7 @@ export function connectApiActivity(
       )
       if (signal.aborted) return
       if (isList(snapshot.activities)) replace(snapshot.activities)
-      if (revision !== snapshot.revision) invalidate(projectId)
+      if (revision !== snapshot.revision) invalidate(projectId, undefined, false)
       revision = snapshot.revision
     } catch (error) {
       if (signal.aborted) return
@@ -134,6 +154,7 @@ export function connectApiActivity(
     clearTimeout(readyTimer)
     const previous = socket
     socket = undefined
+    opened = false
     closeSocket(previous)
     if (!polling) {
       polling = new AbortController()
@@ -155,6 +176,7 @@ export function connectApiActivity(
       return fallback()
     }
     socket = ws
+    opened = false
     let ready = false
     readyTimer = setTimeout(fallback, 10_000)
     ws.onerror = ws.onclose = () => {
@@ -162,9 +184,8 @@ export function connectApiActivity(
     }
     ws.onopen = () => {
       if (socket !== ws) return
-      const accessToken = apiClient.getAccessToken()
-      if (!accessToken) return stop()
-      ws.send(JSON.stringify({ type: 'subscribe', projectId, accessToken, activity }))
+      opened = true
+      sendSubscribe(ws)
     }
     ws.onmessage = ({ data }) => {
       if (socket !== ws) return
@@ -177,22 +198,33 @@ export function connectApiActivity(
       if (!event || typeof event !== 'object' || !('type' in event)) return
       if (!('projectId' in event) || event.projectId !== projectId) return
       if (event.type === 'ready' && 'activities' in event && isList(event.activities)) {
+        const wasReady = ready
         clearTimeout(readyTimer)
         ready = true
         retry = 1000
         stopPolling()
         replace(event.activities)
         // Reconcile changes missed while disconnected, including membership or grant revocation.
-        invalidate(projectId)
+        if (!wasReady) invalidate(projectId, undefined, false)
       } else if (ready && event.type === 'activity' && isActivity(event)) {
         update(event)
       } else if (ready && event.type === 'invalidate' && 'keys' in event) {
-        if (Array.isArray(event.keys) && event.keys.every((k) => typeof k === 'string' && k.length))
-          invalidate(projectId, event.keys)
+        if (Array.isArray(event.keys) && event.keys.every((k) => typeof k === 'string' && k.length)) {
+          const cancelRefetch = Date.now() - lastLocalInvalidation > 1000
+          invalidate(projectId, event.keys, cancelRefetch)
+        }
       }
     }
   }
+  const connection: ActivityConnection = Object.assign(stop, {
+    update(nextUserId: string, nextTitle: string) {
+      const next = nextUserId ? nextTitle : ''
+      if (next === activity) return
+      activity = next
+      if (socket && opened) sendSubscribe(socket)
+    },
+  })
   connections.add(stop)
   connect()
-  return stop
+  return connection
 }
