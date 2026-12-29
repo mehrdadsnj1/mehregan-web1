@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { UsersRound, Workflow } from 'lucide-vue-next'
 import type { CatalogWizard } from '../../composables/useCatalogWizard'
 import { floorNodes, floorUnitsOf, syncFloorGroups, syncSpecialties } from '../../engines/catalogLbs'
@@ -13,8 +13,17 @@ const props = defineProps<{ wizard: CatalogWizard }>()
 const d = computed(() => props.wizard.workspace.value!)
 const editable = props.wizard.editable
 
-const floorGroups = computed(() => syncFloorGroups(d.value))
-const specialties = computed(() => syncSpecialties(d.value))
+watch(
+  d,
+  (workspace) => {
+    syncFloorGroups(workspace)
+    syncSpecialties(workspace)
+  },
+  { immediate: true },
+)
+
+const floorGroups = computed(() => d.value.execution.floorGroups ?? [])
+const specialties = computed(() => d.value.execution.specialties ?? [])
 const floorsById = computed(() => new Map(floorNodes(d.value).map((f) => [f.id, f])))
 
 const patterns = [

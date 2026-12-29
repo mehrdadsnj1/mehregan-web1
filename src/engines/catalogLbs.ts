@@ -151,7 +151,7 @@ export function syncFloorGroups(d: CatalogWorkspace): CatalogFloorGroup[] {
     })
   }
   d.execution.floorGroups = existing
-  return existing
+  return d.execution.floorGroups
 }
 
 export function ensureBuildingScaffold(d: CatalogWorkspace) {
