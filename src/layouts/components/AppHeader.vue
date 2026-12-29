@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { useProject } from '../../stores/project'
 import ResourceAlerts from '../../components/wbs/ResourceAlerts.vue'
-import { Search, CalendarDays, Menu } from 'lucide-vue-next'
+import { Search, CalendarDays, Menu, LogOut } from 'lucide-vue-next'
 import { useAuth } from '../../stores/auth'
 import { useUi } from '../../stores/ui'
 import UserAvatar from '../../components/ui/UserAvatar.vue'
@@ -11,8 +13,16 @@ import BaseModal from '../../components/ui/BaseModal.vue'
 import BaseInput from '../../components/ui/BaseInput.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 const ui = useUi(),
-  auth = useAuth()
-const { online, self } = useProjectPresence()
+  auth = useAuth(),
+  project = useProject(),
+  router = useRouter()
+const { online } = useProjectPresence()
+async function signOut() {
+  if (!project.canSwitch()) return
+  ui.mobileOpen = false
+  await auth.logout()
+  await router.replace({ name: 'login' })
+}
 const colleagues = computed(() => online.value.filter((p) => p.user.id !== auth.userId))
 const search = ref(false),
   term = ref('')
@@ -69,14 +79,18 @@ const today = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'long', timeZone: 'A
         </details>
       </div>
       <ResourceAlerts />
-      <RouterLink
-        to="/profile"
-        aria-label="پروفایل من"
-        class="flex items-center gap-2 text-sm font-medium text-primary sm:border-s sm:ps-4"
-        ><UserAvatar :user="auth.user" :status="self?.status" :size="32" /><span class="hidden sm:block">{{
-          auth.label
-        }}</span></RouterLink
-      >
+      <div class="sm:border-s sm:ps-3">
+        <button
+          type="button"
+          aria-label="خروج از حساب"
+          title="خروج از حساب"
+          class="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-danger hover:bg-danger/10"
+          @click="signOut"
+        >
+          <LogOut :size="18" />
+          <span class="hidden sm:block">خروج از حساب</span>
+        </button>
+      </div>
     </div>
   </header>
   <BaseModal v-model="search" title="جستجو در سامانه"

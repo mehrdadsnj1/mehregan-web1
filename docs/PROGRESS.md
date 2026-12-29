@@ -263,3 +263,7 @@ An API-mode Chromium check with intercepted HTTP responses verified a Persian 40
 ### Smart BOQ sticky header row (2026-12-29)
 
 - Froze the first (header) row during vertical scrolling across all tabular views and the Excel diff preview in `src/components/projectWizard/CatalogBoqStep.vue`, as well as the desktop matrix table in `src/components/projectWizard/BoqStep.vue`.
+
+### Header logout placement (2026-12-29)
+
+- Moved the `خروج از حساب` action from `src/layouts/components/AppSidebar.vue` into `src/layouts/components/AppHeader.vue` in place of the duplicate profile shortcut, keeping the profile card in the sidebar footer.
