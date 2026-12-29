@@ -503,14 +503,14 @@ function formatChangeValue(value: string | number | null | undefined) {
       </div>
 
       <!-- Tab 1: کل پروژه (Site-level & Milestones) -->
-      <div v-if="activeTab === 'site'" class="w-full overflow-x-auto rounded-lg border">
+      <div v-if="activeTab === 'site'" class="max-h-[65dvh] w-full overflow-auto rounded-lg border">
         <table class="w-full min-w-[600px] text-start text-xs">
-          <thead class="border-b bg-canvas text-muted">
+          <thead class="bg-canvas text-muted">
             <tr>
-              <th class="p-3 text-start">فعالیت مادر</th>
-              <th class="p-3 text-center">واحد / نرخ</th>
-              <th class="p-3 text-center">مقدار / مدت در کل پروژه</th>
-              <th class="p-3 text-center">جمع کل پروژه</th>
+              <th class="sticky top-0 z-10 bg-canvas p-3 text-start shadow-[inset_0_-1px_0_var(--color-border)]">فعالیت مادر</th>
+              <th class="sticky top-0 z-10 bg-canvas p-3 text-center shadow-[inset_0_-1px_0_var(--color-border)]">واحد / نرخ</th>
+              <th class="sticky top-0 z-10 bg-canvas p-3 text-center shadow-[inset_0_-1px_0_var(--color-border)]">مقدار / مدت در کل پروژه</th>
+              <th class="sticky top-0 z-10 bg-canvas p-3 text-center shadow-[inset_0_-1px_0_var(--color-border)]">جمع کل پروژه</th>
             </tr>
           </thead>
           <tbody class="divide-y">
@@ -575,14 +575,20 @@ function formatChangeValue(value: string | number | null | undefined) {
       </div>
 
       <!-- Tab 2: طبقات (Floor-level matrix) -->
-      <div v-else-if="activeTab === 'floors'" class="w-full overflow-x-auto rounded-lg border">
+      <div v-else-if="activeTab === 'floors'" class="max-h-[65dvh] w-full overflow-auto rounded-lg border">
         <table class="w-full min-w-[640px] text-start text-xs">
-          <thead class="border-b bg-canvas text-muted">
+          <thead class="bg-canvas text-muted">
             <tr>
-              <th class="p-3 text-start">فعالیت مادر</th>
-              <th class="p-3 text-center">واحد</th>
-              <th v-for="f in floors" :key="f.id" class="p-3 text-center">{{ f.name }}</th>
-              <th class="p-3 text-center">جمع کل پروژه</th>
+              <th class="sticky top-0 z-10 bg-canvas p-3 text-start shadow-[inset_0_-1px_0_var(--color-border)]">فعالیت مادر</th>
+              <th class="sticky top-0 z-10 bg-canvas p-3 text-center shadow-[inset_0_-1px_0_var(--color-border)]">واحد</th>
+              <th
+                v-for="f in floors"
+                :key="f.id"
+                class="sticky top-0 z-10 bg-canvas p-3 text-center shadow-[inset_0_-1px_0_var(--color-border)]"
+              >
+                {{ f.name }}
+              </th>
+              <th class="sticky top-0 z-10 bg-canvas p-3 text-center shadow-[inset_0_-1px_0_var(--color-border)]">جمع کل پروژه</th>
             </tr>
           </thead>
           <tbody class="divide-y">
@@ -650,16 +656,20 @@ function formatChangeValue(value: string | number | null | undefined) {
       </div>
 
       <!-- Tab 3+: Unit Type Space Matrix (تیپ A / تیپ B / مشاعات — Exact Screenshot 2 UX!) -->
-      <div v-else-if="activeArchetype" class="w-full overflow-x-auto rounded-lg border">
+      <div v-else-if="activeArchetype" class="max-h-[65dvh] w-full overflow-auto rounded-lg border">
         <table class="w-full min-w-[600px] text-start text-xs">
-          <thead class="border-b bg-canvas text-muted">
+          <thead class="bg-canvas text-muted">
             <tr>
-              <th class="p-3 text-start">فعالیت مادر</th>
-              <th class="p-3 text-center">واحد</th>
-              <th v-for="sp in activeArchetype.spaces" :key="sp.id" class="p-3 text-center">
+              <th class="sticky top-0 z-10 bg-canvas p-3 text-start shadow-[inset_0_-1px_0_var(--color-border)]">فعالیت مادر</th>
+              <th class="sticky top-0 z-10 bg-canvas p-3 text-center shadow-[inset_0_-1px_0_var(--color-border)]">واحد</th>
+              <th
+                v-for="sp in activeArchetype.spaces"
+                :key="sp.id"
+                class="sticky top-0 z-10 bg-canvas p-3 text-center shadow-[inset_0_-1px_0_var(--color-border)]"
+              >
                 {{ sp.name }}
               </th>
-              <th class="p-3 text-center">جمع کل پروژه</th>
+              <th class="sticky top-0 z-10 bg-canvas p-3 text-center shadow-[inset_0_-1px_0_var(--color-border)]">جمع کل پروژه</th>
             </tr>
           </thead>
           <tbody class="divide-y">
@@ -936,10 +946,10 @@ function formatChangeValue(value: string | number | null | undefined) {
             <table class="w-full text-start text-xs">
               <thead class="bg-canvas text-muted">
                 <tr>
-                  <th class="p-2 text-start">فعالیت / مکان</th>
-                  <th class="p-2 text-center">قبلی</th>
-                  <th class="p-2 text-center">جدید</th>
-                  <th class="p-2 text-center">تغییر</th>
+                  <th class="sticky top-0 z-10 bg-canvas p-2 text-start shadow-[inset_0_-1px_0_var(--color-border)]">فعالیت / مکان</th>
+                  <th class="sticky top-0 z-10 bg-canvas p-2 text-center shadow-[inset_0_-1px_0_var(--color-border)]">قبلی</th>
+                  <th class="sticky top-0 z-10 bg-canvas p-2 text-center shadow-[inset_0_-1px_0_var(--color-border)]">جدید</th>
+                  <th class="sticky top-0 z-10 bg-canvas p-2 text-center shadow-[inset_0_-1px_0_var(--color-border)]">تغییر</th>
                 </tr>
               </thead>
               <tbody class="divide-y">

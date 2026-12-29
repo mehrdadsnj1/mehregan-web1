@@ -110,7 +110,12 @@ const columns = computed(() => [
         </BaseModal>
         <BaseInput v-model="search" aria-label="جستجوی فعالیت" placeholder="جستجوی کد، فعالیت یا تخصص" />
       </div>
-      <DataTable :key="active" class="boq-matrix rounded-lg border" :rows="activities" :columns="columns">
+      <DataTable
+        :key="active"
+        class="boq-matrix rounded-lg border sm:max-h-[65dvh]"
+        :rows="activities"
+        :columns="columns"
+      >
         <template #activity="{ row }">
           <p class="font-medium">{{ row.name }}</p>
           <small class="text-muted"
@@ -158,6 +163,16 @@ const columns = computed(() => [
 </template>
 
 <style scoped>
+@media (width >= 40rem) {
+  .boq-matrix :deep(thead th) {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--color-surface);
+    box-shadow: inset 0 -1px 0 var(--color-border);
+  }
+}
+
 @media (width < 40rem) {
   .boq-matrix :deep(thead) {
     display: none;
