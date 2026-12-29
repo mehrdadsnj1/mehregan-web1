@@ -5,13 +5,10 @@ import { pages } from '../../router/pages'
 import { useAuth } from '../../stores/auth'
 import { useUi } from '../../stores/ui'
 import { useProject } from '../../stores/project'
-import UserAvatar from '../../components/ui/UserAvatar.vue'
-import { useProjectPresence } from '../../composables/useProjectPresence'
 import BaseSelect from '../../components/ui/BaseSelect.vue'
 const ui = useUi(),
   auth = useAuth(),
   project = useProject()
-const { self } = useProjectPresence()
 const logoSrc = `${import.meta.env.BASE_URL}brand/mark.png`
 const small = computed(() => ui.collapsed && !ui.mobileOpen)
 const groups = computed(() => {
@@ -78,27 +75,14 @@ function toggle() {
         >
       </section>
     </nav>
-    <footer class="mt-auto grid gap-2 border-t p-3">
+    <footer v-if="auth.can('settings.read')" class="mt-auto grid gap-2 border-t p-3">
       <RouterLink
-        v-if="auth.can('settings.read')"
         class="link"
         to="/settings"
         title="تنظیمات سامانه"
         @click="ui.mobileOpen = false"
         ><Settings :size="18" /><span v-if="!small">تنظیمات سامانه</span></RouterLink
       >
-      <RouterLink
-        to="/profile"
-        title="پروفایل کاربری"
-        class="flex items-center justify-center gap-3 rounded-lg border bg-card py-3"
-        @click="ui.mobileOpen = false"
-      >
-        <UserAvatar :user="auth.user" :status="self?.status" :size="34" />
-        <div v-if="!small" class="w-36">
-          <strong class="block truncate">{{ auth.user?.fullName }}</strong>
-          <p class="text-xs text-muted">{{ auth.label }}</p>
-        </div>
-      </RouterLink>
     </footer>
   </aside>
 </template>

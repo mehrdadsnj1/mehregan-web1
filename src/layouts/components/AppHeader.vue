@@ -16,7 +16,7 @@ const ui = useUi(),
   auth = useAuth(),
   project = useProject(),
   router = useRouter()
-const { online } = useProjectPresence()
+const { online, self } = useProjectPresence()
 async function signOut() {
   if (!project.canSwitch()) return
   ui.mobileOpen = false
@@ -79,16 +79,32 @@ const today = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'long', timeZone: 'A
         </details>
       </div>
       <ResourceAlerts />
-      <div class="sm:border-s sm:ps-3">
+      <div
+        class="inline-flex shrink-0 items-center gap-1.5 rounded-full border bg-canvas p-1 shadow-[0_1px_2px_rgba(30,45,32,0.03)]"
+      >
+        <RouterLink
+          to="/profile"
+          :aria-label="`پروفایل کاربری — ${auth.user?.fullName ?? ''}`"
+          class="inline-flex shrink-0 items-center gap-2 rounded-full px-2 py-0.5 transition-colors duration-120 hover:bg-surface"
+        >
+          <UserAvatar :user="auth.user" :status="self?.status ?? 'online'" :size="28" variant="solid" />
+          <span class="hidden flex-col text-start leading-tight sm:flex">
+            <span class="max-w-36 truncate text-xs font-semibold text-ink">{{ auth.user?.fullName }}</span>
+            <span class="text-[11px] font-medium text-muted">{{ auth.label }}</span>
+          </span>
+        </RouterLink>
+
+        <span aria-hidden="true" class="h-6 w-px bg-border" />
+
         <button
           type="button"
           aria-label="خروج از حساب"
-          title="خروج از حساب"
-          class="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-danger hover:bg-danger/10"
+          title="خروج از سامانه"
+          class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-danger-soft px-3 py-1 text-xs font-medium text-danger transition-colors duration-120 hover:bg-danger hover:text-white"
           @click="signOut"
         >
           <LogOut :size="18" />
-          <span class="hidden sm:block">خروج از حساب</span>
+          <span class="hidden sm:inline">خروج</span>
         </button>
       </div>
     </div>
