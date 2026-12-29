@@ -1,13 +1,25 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef, useId, watch } from 'vue'
 import type { Project, JalaliDate, TaskDependency } from '../../types/project'
-import { rowHeight, timeScale, barLayout, type GanttRow, type Activity } from '../../engines/ganttLayout'
-import { fa } from '../../utils/persian'
+import {
+  rowHeight,
+  timeScale,
+  barLayout,
+  horizontalWindow,
+  type GanttRow,
+  type Activity,
+  type RowMetrics,
+  type VerticalWindow,
+} from '../../engines/ganttLayout'
+import GanttBars from './GanttBars.vue'
 import GanttDependencies from './GanttDependencies.vue'
 import GanttTooltip from './GanttTooltip.vue'
 
 const props = defineProps<{
   rows: GanttRow[]
+  metrics: RowMetrics
+  vWindow: VerticalWindow
+  scrollTop: number
   project: Project
   today: JalaliDate
   zoom: string
@@ -19,12 +31,43 @@ const props = defineProps<{
 defineEmits<{ select: [id: string] }>()
 const pane = ref<HTMLElement>()
 const width = ref(0)
+const scrollLeft = ref(0)
+const gridPatternId = useId()
 let observer: ResizeObserver
+let hScrollRaf = 0
 const scale = computed(() =>
   timeScale(props.project, props.duration, props.zoom, width.value, props.today, props.compare),
 )
-const bars = computed(() => barLayout(props.rows, scale.value))
-const height = computed(() => props.rows.length * rowHeight)
+const hWindow = computed(() => horizontalWindow(scrollLeft.value, width.value, scale.value.size))
+const bars = computed(() => barLayout(props.rows, scale.value, props.metrics))
+const visibleBars = computed(() => bars.value.slice(props.vWindow.start, props.vWindow.end))
+const visibleBands = computed(() =>
+  scale.value.bands.filter((t) => t.x + t.width >= hWindow.value.minX && t.x <= hWindow.value.maxX),
+)
+const visibleTicks = computed(() =>
+  scale.value.ticks.filter((t) => t.x + t.width >= hWindow.value.minX && t.x <= hWindow.value.maxX),
+)
+const svgHeight = computed(() => Math.max(1, props.vWindow.visibleHeight))
+const viewportBounds = computed(() => ({
+  minX: hWindow.value.minX,
+  maxX: hWindow.value.maxX,
+  minY: props.vWindow.offsetY,
+  maxY: props.vWindow.offsetY + svgHeight.value,
+}))
+const showToday = computed(
+  () =>
+    scale.value.today !== undefined &&
+    scale.value.today >= hWindow.value.minX &&
+    scale.value.today <= hWindow.value.maxX,
+)
+function onHorizontalScroll() {
+  if (tip.value) tip.value = undefined
+  if (hScrollRaf) return
+  hScrollRaf = requestAnimationFrame(() => {
+    hScrollRaf = 0
+    if (pane.value) scrollLeft.value = pane.value.scrollLeft
+  })
+}
 const tip = shallowRef<{ item: Activity; x: number; y: number }>()
 function hover(e: MouseEvent | FocusEvent, item: Activity) {
   const box = (e.currentTarget as SVGElement).getBoundingClientRect()
@@ -36,7 +79,7 @@ function hover(e: MouseEvent | FocusEvent, item: Activity) {
   }
 }
 function hide() {
-  tip.value = undefined
+  if (tip.value) tip.value = undefined
 }
 watch(bars, hide)
 watch(
@@ -44,7 +87,11 @@ watch(
   (id) => {
     if (!id || !pane.value) return
     const b = bars.value.find((b) => b.row.id === id)
-    if (b) pane.value.scrollLeft = (b.start + b.finish + width.value) / 2 - scale.value.size
+    if (b) {
+      const target = (b.start + b.finish + width.value) / 2 - scale.value.size
+      pane.value.scrollLeft = target
+      scrollLeft.value = pane.value.scrollLeft
+    }
   },
   { flush: 'post' },
 )
@@ -57,11 +104,9 @@ onMounted(() => {
 })
 onUnmounted(() => {
   observer.disconnect()
+  if (hScrollRaf) cancelAnimationFrame(hScrollRaf)
   window.removeEventListener('scroll', hide, true)
 })
-function color(a: Activity) {
-  return a.task.progressPercent >= 100 ? 'text-success' : a.timing.isCritical ? 'text-danger' : 'text-primary'
-}
 </script>
 <template>
   <div
@@ -69,39 +114,70 @@ function color(a: Activity) {
     class="gantt-timeline h-full overflow-x-auto overflow-y-hidden"
     aria-label="محور زمان"
     dir="rtl"
+    @scroll.passive="onHorizontalScroll"
   >
     <div class="h-full" :style="{ width: scale.size + 'px' }">
-      <svg :width="scale.size" :height="rowHeight" class="block border-b bg-canvas text-[11px] text-muted">
-        <g v-for="(set, index) in [scale.bands, scale.ticks]" :key="index">
-          <g v-for="t in set" :key="t.x">
-            <rect
-              :x="t.x"
-              :y="index * 22"
-              :width="t.width"
-              height="22"
-              fill="none"
-              stroke="var(--color-border)"
-            />
-            <text
-              v-if="t.width >= t.text.length * 5.2"
-              :x="t.x + t.width / 2"
-              :y="index * 22 + 15"
-              text-anchor="middle"
-              fill="currentColor"
-              :class="{ 'font-bold text-ink': !index }"
-            >
-              {{ t.text }}
-            </text>
+      <div class="relative h-11 border-b bg-canvas">
+        <svg
+          :width="hWindow.width"
+          :height="rowHeight"
+          :viewBox="`${hWindow.minX} 0 ${hWindow.width} ${rowHeight}`"
+          class="absolute left-0 top-0 block text-[11px] text-muted"
+          :style="{ transform: `translate3d(${hWindow.minX}px, 0, 0)` }"
+        >
+          <g v-for="(set, index) in [visibleBands, visibleTicks]" :key="index">
+            <g v-for="t in set" :key="t.x">
+              <rect
+                :x="t.x"
+                :y="index * 22"
+                :width="t.width"
+                height="22"
+                fill="none"
+                stroke="var(--color-border)"
+              />
+              <text
+                v-if="t.width >= t.text.length * 5.2"
+                :x="t.x + t.width / 2"
+                :y="index * 22 + 15"
+                text-anchor="middle"
+                fill="currentColor"
+                :class="{ 'font-bold text-ink': !index }"
+              >
+                {{ t.text }}
+              </text>
+            </g>
           </g>
-        </g>
-      </svg>
-      <div class="h-[calc(100%-44px)] overflow-clip">
-        <svg :width="scale.size" :height="height" class="block" style="transform: translateY(var(--shift))">
-          <g v-for="b in bars" :key="b.row.id">
+        </svg>
+      </div>
+      <div class="relative h-[calc(100%-44px)] overflow-clip">
+        <svg
+          :width="hWindow.width"
+          :height="svgHeight"
+          :viewBox="`${hWindow.minX} ${vWindow.offsetY} ${hWindow.width} ${svgHeight}`"
+          class="absolute left-0 top-0 block"
+          :style="{
+            transform: `translate3d(${hWindow.minX}px, ${vWindow.offsetY - scrollTop}px, 0)`,
+            willChange: 'transform',
+          }"
+        >
+          <defs v-if="scale.gridStepPx > 0">
+            <pattern
+              :id="gridPatternId"
+              patternUnits="userSpaceOnUse"
+              :x="scale.gridOriginX"
+              y="0"
+              :width="scale.gridStepPx"
+              height="6"
+            >
+              <line x1="0" y1="0" x2="0" y2="3" stroke="var(--color-border)" opacity=".6" />
+            </pattern>
+          </defs>
+          <g v-for="b in visibleBars" :key="b.row.id">
             <rect
-              :y="b.y - 22"
-              :width="scale.size"
-              :height="rowHeight"
+              :x="hWindow.minX"
+              :y="b.top"
+              :width="hWindow.width"
+              :height="b.height"
               :fill="
                 b.row.id === selected || ('task' in b.row && b.row.changed)
                   ? 'var(--color-surface)'
@@ -110,108 +186,54 @@ function color(a: Activity) {
                     : 'transparent'
               "
             />
-            <line :y1="b.y + 22" :y2="b.y + 22" :x2="scale.size" stroke="var(--color-border)" />
+            <line
+              :x1="hWindow.minX"
+              :x2="hWindow.maxX"
+              :y1="b.top + b.height"
+              :y2="b.top + b.height"
+              stroke="var(--color-border)"
+            />
           </g>
-          <line
-            v-for="t in scale.ticks"
-            :key="t.x"
-            :x1="t.x"
-            :x2="t.x"
-            :y2="height"
-            stroke="var(--color-border)"
-            opacity=".6"
-            stroke-dasharray="3 3"
+          <rect
+            v-if="scale.gridStepPx > 0"
+            :x="hWindow.minX"
+            :y="vWindow.offsetY"
+            :width="hWindow.width"
+            :height="svgHeight"
+            :fill="`url(#${gridPatternId})`"
+            class="pointer-events-none"
           />
+          <template v-else>
+            <line
+              v-for="t in visibleTicks"
+              :key="t.x"
+              :x1="t.x"
+              :x2="t.x"
+              :y1="vWindow.offsetY"
+              :y2="vWindow.offsetY + svgHeight"
+              stroke="var(--color-border)"
+              opacity=".6"
+              stroke-dasharray="3 3"
+            />
+          </template>
           <line
-            v-if="scale.today !== undefined"
+            v-if="showToday"
             :x1="scale.today"
             :x2="scale.today"
-            :y2="height"
+            :y1="vWindow.offsetY"
+            :y2="vWindow.offsetY + svgHeight"
             stroke="var(--color-accent)"
             stroke-width="2"
             stroke-dasharray="6 4"
           />
-          <GanttDependencies :bars="bars" :links="links" />
-          <g v-for="b in bars" :key="b.row.id">
-            <g
-              v-if="'task' in b.row"
-              class="cursor-pointer outline-none focus-visible:stroke-accent"
-              role="button"
-              :data-changed="b.row.changed || undefined"
-              tabindex="0"
-              :aria-label="b.row.label"
-              :aria-description="b.row.task.isMilestone ? 'نقطه عطف، ۰ روز' : 'پیشرفت ' + fa(b.row.task.progressPercent) + '٪'"
-              :class="color(b.row)"
-              @click="$emit('select', b.row.id)"
-              @keydown.enter="$emit('select', b.row.id)"
-              @keydown.space.prevent="$emit('select', b.row.id)"
-              @mouseenter="hover($event, b.row)"
-              @mouseleave="hide"
-              @focus="hover($event, b.row)"
-              @blur="hide"
-            >
-              <path
-                v-if="b.baseline && !b.baseline.width"
-                :transform="`translate(${b.baseline.x} ${b.y + 16})`"
-                d="M0 -4 L4 0 0 4 -4 0 Z"
-                class="baseline fill-accent"
-              />
-              <rect
-                v-else-if="b.baseline"
-                :x="b.baseline.x"
-                :y="b.y + 14"
-                :width="b.baseline.width"
-                height="4"
-                rx="2"
-                class="baseline fill-accent"
-              />
-              <path
-                v-if="b.row.task.isMilestone"
-                :data-milestone="b.row.id"
-                :transform="`translate(${b.start} ${b.y})`"
-                d="M0 -11 L11 0 0 11 -11 0 Z"
-                fill="currentColor"
-              />
-              <rect
-                v-else
-                :data-bar="b.row.id"
-                :x="b.finish"
-                :y="b.y - 10"
-                :width="b.width"
-                height="20"
-                rx="3"
-                fill="currentColor"
-                :stroke="b.row.changed ? 'var(--color-accent)' : undefined"
-                stroke-width="3"
-              />
-              <rect
-                v-if="b.width && b.row.task.progressPercent"
-                :x="b.start - (b.width * b.row.task.progressPercent) / 100"
-                :y="b.y + 4"
-                :width="(b.width * b.row.task.progressPercent) / 100"
-                height="4"
-                rx="2"
-                fill="white"
-                opacity=".7"
-              />
-              <text
-                v-if="b.width > b.row.task.name.length * 7 + 18"
-                :x="b.start - 7"
-                :y="b.y + 4"
-                fill="white"
-                font-size="11"
-              >
-                {{ fa(b.row.task.name) }}
-              </text>
-            </g>
-            <path
-              v-else-if="b.width"
-              :d="
-                'M' + b.finish + ' ' + (b.y + 5) + ' v-9 h' + b.width + ' v9 l-5 -5 H' + (b.finish + 5) + ' Z'
-              "
-              :class="b.row.timing.isCritical ? 'fill-danger' : 'fill-ink'"
-            />
-          </g>
+          <GanttDependencies :bars="bars" :links="links" :bounds="viewportBounds" />
+          <GanttBars
+            :bars="visibleBars"
+            :h-window="hWindow"
+            @select="$emit('select', $event)"
+            @hover="hover"
+            @hide="hide"
+          />
         </svg>
       </div>
     </div>

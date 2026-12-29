@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { Plus, Send, Sparkles } from 'lucide-vue-next'
 import { useAuth } from '../../stores/auth'
 import { fa } from '../../utils/persian'
@@ -39,6 +39,33 @@ const specialties = computed(() => [
 const dirty = computed(
   () => props.project.baseline && props.project.baseline.revision !== (props.project.scheduleRevision ?? 0),
 )
+const queryDraft = ref(filters.value.query)
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+watch(
+  () => filters.value.query,
+  (value) => {
+    if (value !== queryDraft.value) queryDraft.value = value
+  },
+)
+function updateQuery(raw: string | number | undefined) {
+  const value = String(raw ?? '')
+  queryDraft.value = value
+  if (searchTimer) {
+    clearTimeout(searchTimer)
+    searchTimer = undefined
+  }
+  if (!value) {
+    filters.value.query = ''
+    return
+  }
+  searchTimer = setTimeout(() => {
+    searchTimer = undefined
+    filters.value.query = value
+  }, 150)
+}
+onUnmounted(() => {
+  if (searchTimer) clearTimeout(searchTimer)
+})
 </script>
 <template>
   <section class="grid gap-3 rounded-lg border bg-card p-4">
@@ -61,11 +88,12 @@ const dirty = computed(
     </div>
     <div class="flex flex-wrap items-center gap-2.5">
       <BaseInput
-        v-model="filters.query"
+        :model-value="queryDraft"
         type="search"
         aria-label="جستجوی فعالیت"
         placeholder="جستجوی فعالیت یا واحد"
         class="min-w-0"
+        @update:model-value="updateQuery"
       />
       <BaseSelect v-model="filters.floor" aria-label="طبقه" :options="floors" />
       <BaseSelect v-model="filters.specialty" aria-label="تخصص یا رشته" :options="specialties" />

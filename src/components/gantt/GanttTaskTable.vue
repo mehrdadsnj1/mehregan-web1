@@ -1,11 +1,25 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { ChevronDown, ChevronLeft, Diamond } from 'lucide-vue-next'
-import type { GanttRow } from '../../engines/ganttLayout'
+import type { GanttRow, RowMetrics, VerticalWindow } from '../../engines/ganttLayout'
 import { fa } from '../../utils/persian'
 import InlineCrew from './InlineCrew.vue'
 import StatusBadge from '../ui/StatusBadge.vue'
-defineProps<{ rows: GanttRow[]; editable: boolean; selected: string; limit: number }>()
+const props = defineProps<{
+  rows: GanttRow[]
+  metrics: RowMetrics
+  vWindow: VerticalWindow
+  scrollTop: number
+  editable: boolean
+  selected: string
+  limit: number
+}>()
 defineEmits<{ select: [id: string]; toggle: [id: string]; crew: [id: string, crews: number] }>()
+const visibleRows = computed(() => props.rows.slice(props.vWindow.start, props.vWindow.end))
+const translateStyle = computed(() => ({
+  transform: `translate3d(0, ${props.vWindow.offsetY - props.scrollTop}px, 0)`,
+  willChange: 'transform',
+}))
 </script>
 <template>
   <div class="gantt-table h-full overflow-x-auto overflow-y-hidden border-e" aria-label="جدول فعالیت‌ها">
@@ -15,8 +29,13 @@ defineEmits<{ select: [id: string]; toggle: [id: string]; crew: [id: string, cre
         <span>شروع</span><span>پایان</span><span>شناوری</span><span>بحرانی</span>
       </div>
       <div class="h-[calc(100%-44px)] overflow-clip">
-        <div style="transform: translateY(var(--shift))">
-          <div v-for="r in rows" :key="r.id" class="h-11 border-b">
+        <div :style="translateStyle">
+          <div
+            v-for="(r, idx) in visibleRows"
+            :key="r.id"
+            class="border-b"
+            :style="{ height: metrics.heights[vWindow.start + idx] + 'px' }"
+          >
             <div
               v-if="'task' in r"
               :data-task="r.id"
@@ -82,17 +101,9 @@ defineEmits<{ select: [id: string]; toggle: [id: string]; crew: [id: string, cre
   </div>
 </template>
 <style scoped>
-.gantt-table {
-  container-type: inline-size;
-}
 .task-grid {
   display: grid;
-  grid-template-columns: minmax(clamp(165px, 100cqi - 220px, 250px), 1fr) 58px 75px 87px 87px 60px 56px;
+  grid-template-columns: minmax(195px, 1fr) 58px 75px 87px 87px 60px 56px;
   align-items: center;
-}
-@container (min-width:470px) {
-  .task-grid {
-    grid-template-columns: minmax(clamp(165px, 100cqi - 307px, 235px), 1fr) 58px 75px 87px 87px 60px 56px;
-  }
 }
 </style>

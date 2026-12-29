@@ -1,9 +1,21 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
-import { dependencyPaths, type GanttBar } from '../../engines/ganttLayout'
+import {
+  dependencyPaths,
+  filterDependencyPaths,
+  type GanttBar,
+  type ViewportBounds,
+} from '../../engines/ganttLayout'
 import type { TaskDependency } from '../../types/project'
-const props = defineProps<{ bars: GanttBar[]; links: readonly TaskDependency[] }>()
-const paths = computed(() => dependencyPaths(props.bars, props.links))
+const props = defineProps<{
+  bars: GanttBar[]
+  links: readonly TaskDependency[]
+  bounds?: ViewportBounds
+}>()
+const allPaths = computed(() => dependencyPaths(props.bars, props.links))
+const paths = computed(() =>
+  props.bounds ? filterDependencyPaths(allPaths.value, props.bounds) : allPaths.value,
+)
 const marker = useId()
 </script>
 <template>

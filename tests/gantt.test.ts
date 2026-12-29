@@ -17,7 +17,17 @@ import { warehouseAlerts } from '../src/services/warehouse'
 import { migrateGanttGrants, ganttEdits } from '../src/services/seedAccess'
 import type { Actor, RoleKey } from '../src/types/rbac'
 import { applySiteCapacity, calculateCPM, optimizeSchedule } from '../src/engines/scheduler'
-import { activityList, visibleRows, timeScale, barLayout, dependencyPaths } from '../src/engines/ganttLayout'
+import {
+  activityList,
+  visibleRows,
+  timeScale,
+  barLayout,
+  dependencyPaths,
+  rowMetrics,
+  verticalWindow,
+  horizontalWindow,
+  filterDependencyPaths,
+} from '../src/engines/ganttLayout'
 import type { GanttChange, TaskLink } from '../src/engines/gantt'
 
 const actor = (role: RoleKey): Actor => ({ role, userId: role, projectId })
@@ -315,5 +325,47 @@ describe('RTL layout', () => {
       visibleRows(project, list, { ...filters, query: b!.task.name }, new Set()),
     ])
       expect(dependencyPaths(barLayout(hidden, scale), links)).toEqual([])
+  })
+
+  it('windows vertical rows via prefix sums, culls horizontal RTL viewport, and keeps spanning dependencies', () => {
+    const { project, plan, wbs, today } = open()
+    const list = activityList(project, plan, wbs, new Set())
+    const rows = visibleRows(project, list, { query: '', floor: '', specialty: '', critical: false }, new Set())
+    const metrics = rowMetrics(rows)
+    expect(metrics.offsets).toHaveLength(rows.length + 1)
+    expect(metrics.totalHeight).toBe(rows.length * 44)
+
+    const win = verticalWindow(metrics, 44 * 20, 44 * 8, 4)
+    expect(win.start).toBe(16)
+    expect(win.end).toBe(32)
+    expect(win.offsetY).toBe(16 * 44)
+    expect(win.visibleHeight).toBe(16 * 44)
+
+    const hRight = horizontalWindow(0, 600, 5000, 200)
+    expect(hRight).toEqual({ minX: 4200, maxX: 5000, width: 800 })
+    const hScrolled = horizontalWindow(-2000, 600, 5000, 200)
+    expect(hScrolled).toEqual({ minX: 2200, maxX: 3200, width: 1000 })
+
+    const scale = timeScale(project, plan.durationDays, 'day', 520, today, false)
+    const bars = barLayout(rows, scale, metrics)
+    const firstTask = rows.find((r) => 'task' in r)!
+    const lastTask = [...rows].reverse().find((r) => 'task' in r)!
+    const spanning = dependencyPaths(bars, [{ ...link(firstTask.id, lastTask.id), source: 'manual' }])
+    expect(spanning).toHaveLength(1)
+    const midY = metrics.totalHeight / 2
+    const kept = filterDependencyPaths(spanning, {
+      minX: 0,
+      maxX: scale.size,
+      minY: midY - 100,
+      maxY: midY + 100,
+    })
+    expect(kept).toHaveLength(1)
+    const outsideX = filterDependencyPaths(spanning, {
+      minX: scale.size + 500,
+      maxX: scale.size + 900,
+      minY: 0,
+      maxY: metrics.totalHeight,
+    })
+    expect(outsideX).toEqual([])
   })
 })
